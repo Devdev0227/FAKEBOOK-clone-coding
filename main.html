@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FAKEBOOK 메인</title>
-    <link rel="stylesheet" href="css/fakebook.css?v=sticky-nav-1">
+    <link rel="stylesheet" href="css/fakebook.css?v=chat-1">
 </head>
 <body class="app-page">
     <header class="app-navbar">
@@ -28,6 +28,7 @@
                 <a href="#home" id="homeLink" aria-label="홈" title="홈" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/></svg></a>
                 <a href="#friends" id="friendsLink" aria-label="친구" title="친구"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v4"/></svg></a>
                 <a href="#saved" id="savedLink" aria-label="저장됨" title="저장됨"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></a>
+                <a href="#chat" id="chatLink" aria-label="채팅" title="채팅"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.7-4.3A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 12h7"/></svg></a>
             </nav>
         </aside>
 
@@ -51,16 +52,18 @@
             <h2 id="feedTitle">홈</h2>
             <div id="localPosts"></div>
         </section>
-        <section id="socialPanel" class="social-panel" hidden aria-label="친구 및 프로필"></section>
+        <section id="socialPanel" class="social-panel" hidden aria-label="친구, 프로필 및 채팅"></section>
     </main>
 
     <script src="js/auth.js"></script>
     <script src="js/ambient.js"></script>
-    <script src="js/social.js"></script>
+    <script src="js/chat.js"></script>
+    <script src="js/social.js?v=chat-1"></script>
     <script src="js/media-carousel.js?v=video-upload-1"></script>
     <script src="js/feed.js?v=video-upload-1"></script>
 </body>
 </html>
+
 
 
 
