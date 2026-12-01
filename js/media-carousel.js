@@ -35,6 +35,16 @@
                 loaded.set(index,media); slides[index].replaceChildren(media);
                 if(index!==current) pause(media);
                 media.addEventListener('play',()=>{if(disposed || index!==current) pause(media);});
+                if (media.tagName.toUpperCase() === 'VIDEO') {
+                    const showPlaybackError = () => {
+                        if (disposed) return;
+                        placeholder.textContent = '이 동영상을 재생할 수 없습니다. 파일을 확인하거나 MP4(H.264) 또는 WebM으로 다시 저장해보세요.';
+                        placeholder.setAttribute('role', 'status');
+                        slides[index].replaceChildren(placeholder);
+                    };
+                    media.addEventListener('error', showPlaybackError, {once: true});
+                    if (media.error) showPlaybackError();
+                }
             } catch {
                 if(!disposed) { placeholder.textContent='첨부 파일을 불러오지 못했습니다.'; slides[index].replaceChildren(placeholder); }
             } finally { pending.delete(index); }
@@ -59,3 +69,4 @@
     const api={create};
     if(typeof module!=='undefined' && module.exports) module.exports=api; else scope.FakebookCarousel=api;
 })(typeof window!=='undefined'?window:globalThis);
+
