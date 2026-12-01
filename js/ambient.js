@@ -414,14 +414,24 @@
         [0, [['posts/path.webp', '아침 햇살이 비치는 동네 산책길']]],
         [2, [['profiles/books.webp', '책 사진']]],
         [4, [['posts/coffee.webp', '카페 테이블에 놓인 아이스 라테와 페이스트리']]],
+        [5, [['posts/rain-window.webp', '창문에 맺힌 빗방울']]],
         [6, [['profiles/lake.webp', '여행 중 본 호수'], ['profiles/mountain.webp', '구름 아래 산봉우리']]],
         [10, [['profiles/poppies.webp', '산책 중 발견한 양귀비꽃']]],
         [20, [['posts/cookies.webp', '유산지 위에 놓인 갓 구운 쿠키']]],
+        [22, [['posts/library-desk.webp', '책장 옆 도서관 책상']]],
+        [23, [['posts/running-shoes.webp', '포장도로 위 러닝화']]],
         [25, [['profiles/sunset.webp', '저녁 노을이 물든 하늘']]],
+        [26, [['posts/small-plant.webp', '흰 화분에 심은 작은 다육식물']]],
+        [27, [['posts/park-bikes.webp', '공원 산책로에 세워진 자전거']]],
+        [28, [['posts/sliced-bread.webp', '종이 위에 놓인 얇게 썬 식빵']]],
         [32, [['posts/rice.webp', '접시에 담은 집에서 만든 김치볶음밥']]],
+        [33, [['posts/open-notebook.webp', '펜을 올려둔 펼친 노트']]],
         [34, [['posts/coast.webp', '모래사장으로 밀려오는 작은 파도'], ['profiles/ocean.webp', '해변에서 바라본 바다']]],
         [37, [['posts/cat.webp', '골목 턱 옆에 앉은 줄무늬 고양이']]],
-        [39, [['profiles/sunrise.webp', '해가 떠오르는 풍경']]]
+        [38, [['posts/acoustic-guitar.webp', '통기타의 줄과 지판']]],
+        [39, [['profiles/sunrise.webp', '해가 떠오르는 풍경']]],
+        [42, [['posts/hot-tea.webp', '유리잔에 따르는 따뜻한 차']]],
+        [44, [['posts/market-fruit.webp', '시장에 진열된 오렌지와 과일']]]
     ].map(([index, photos]) => [TEXTS[index], photos]));
 
     function sampleImages(post) {
@@ -1303,6 +1313,7 @@
     if (typeof module!=='undefined' && module.exports) module.exports=api;
     else scope.FakebookAmbient=api;
 })(typeof window!=='undefined'?window:globalThis);
+
 
 
 
