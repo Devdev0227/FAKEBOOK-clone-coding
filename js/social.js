@@ -179,7 +179,15 @@
             img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Invalid image')); }; img.src = url;
         });
     }
-    const isFeed = () => !/^#(friends|profile(?:\/|$)|settings$)/.test(location.hash);
+    const isChat = () => /^#chat(?:\/|$)/.test(location.hash);
+    const chat = window.FakebookChat?.create({
+        panel, el, image, storage: localStorage, getAccountId: () => actor()?.id,
+        getFriends: () => {
+            const ids = new Set(state().friends);
+            return dummies.filter(friend => ids.has(friend.id));
+        }
+    });
+    const isFeed = () => !isChat() && !/^#(friends|profile(?:\/|$)|settings$)/.test(location.hash);
     function render() {
         if (!actor()?.id) { location.href = 'index.html'; return; }
         const mine = profile(actor().id); const avatarNode = document.getElementById('sidebarAvatar'); setAvatar(avatarNode, mine.avatar);
@@ -187,9 +195,11 @@
         const count = document.getElementById('sidebarFriends'); if (count) count.textContent = `친구 ${mine.friendCount}명`;
         document.getElementById('sidebarBio').textContent = mine.bio || 'FAKEBOOK에 오신 것을 환영합니다.';
         const feed = isFeed(); document.querySelector('.app-feed').hidden = !feed; panel.hidden = feed;
-        for (const [id, active] of [['homeLink', feed && location.hash !== '#saved'], ['savedLink', location.hash === '#saved'], ['friendsLink', !feed && location.hash.startsWith('#friends')]]) {
-            const link = document.getElementById(id); active ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
+        for (const [id, active] of [['homeLink', feed && location.hash !== '#saved'], ['savedLink', location.hash === '#saved'], ['friendsLink', !feed && location.hash.startsWith('#friends')], ['chatLink', isChat()]]) {
+            const link = document.getElementById(id); active ? link?.setAttribute('aria-current', 'page') : link?.removeAttribute('aria-current');
         }
+        if (isChat()) { chat?.render(location.hash); return; }
+        chat?.close();
         if (feed) return;
         panel.replaceChildren();
         if (location.hash === '#settings') settings();
@@ -238,6 +248,7 @@
     window.addEventListener('pagehide', () => { if (timer !== undefined) window.clearInterval(timer); });
     render();
 })();
+
 
 
 
