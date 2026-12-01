@@ -755,3 +755,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
     .chat-choice { padding-inline: 9px; font-size: 14px; }
 }
 
+
+.chat-typing { margin-top: 10px; font-size: 14px; color: #65676b; }
+.chat-typing-dots { display: inline-block; letter-spacing: 3px; animation: chat-typing-pulse 1s ease-in-out infinite alternate; }
+@keyframes chat-typing-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .chat-typing-dots { animation: none; }
+}

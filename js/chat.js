@@ -4,6 +4,9 @@
     const greetings = ['greet-day', 'greet-long-time', 'greet-available', 'greet-activity'];
     const topics = ['food', 'exercise', 'music', 'movie', 'games', 'travel'];
     const switchTopic = 'switch-topic';
+    const resumeTopic = 'resume-topic';
+    const idleMs = 5 * 60 * 1000;
+    const nudges = ['뭐해?', '다시 이야기해볼까?'];
     // 저장된 대화를 이어갈 수 있도록 선택지 ID는 문구를 다듬어도 유지합니다.
     // 각 항목은 보낼 메시지, 친구의 답장, 그 답장 뒤에 제시할 선택지입니다.
     const dialogue = {
@@ -56,6 +59,7 @@
         let routeKey = null;
         let lastHash = null;
         let refreshLog = null;
+        let stopRoom = null;
 
         function messages(key) {
             try {
@@ -109,7 +113,10 @@
             choices.setAttribute('aria-labelledby', choiceTitle.id);
             const status = el('p', '', 'chat-status');
             status.setAttribute('role', 'status');
-            panel.append(log, choiceTitle, choices, status);
+            const typing = el('p', '', 'chat-typing');
+            typing.setAttribute('role', 'status');
+            typing.hidden = true;
+            panel.append(log, typing, choiceTitle, choices, status);
 
             const key = 'fakebookChat:' + encodeURIComponent(accountId) + ':' + encodeURIComponent(friend.id);
             const bubble = (sender, text) => {
@@ -117,69 +124,147 @@
                 node.append(el('span', sender === 'user' ? '나: ' : friend.name + ': ', 'chat-sr-only'), document.createTextNode(text));
                 return node;
             };
-            const appendTurn = turn => log.append(bubble('user', turn.message), bubble('friend', turn.reply));
-            const scrollToLatest = () => { log.scrollTop = log.scrollHeight; };
-            let displayedTurns = 0;
-            const renderChoices = turns => {
+            let timer;
+            let idleTurn;
+            let idleDueAt;
+            let shown = [];
+            const active = () => getAccountId() === accountId && location.hash === hash &&
+                getFriends().some(person => person.id === friend.id);
+            const pending = (turn, now = Date.now()) => turn?.replyDueAt > now;
+            const nudged = turn => Boolean(turn?.idleNudge && !turn.idleResumed);
+
+            function stopTimer() {
+                clearTimeout(timer);
+            }
+
+            function saveTurns(turns) {
+                try {
+                    storage.setItem(key, JSON.stringify(turns));
+                    status.textContent = '';
+                    return true;
+                } catch {
+                    status.textContent = '대화를 저장하지 못했습니다. 브라우저 저장 공간을 확인해주세요.';
+                    return false;
+                }
+            }
+
+            function renderChoices(turns, waiting) {
+                const last = turns.at(-1);
                 const options = nextChoices(turns);
-                if (options === greetings) choiceTitle.textContent = '인사 고르기';
+                choiceTitle.hidden = choices.hidden = waiting;
+                choices.replaceChildren();
+                if (waiting) return;
+                if (nudged(last)) choiceTitle.textContent = '대화 다시 시작하기';
+                else if (options === greetings) choiceTitle.textContent = '인사 고르기';
                 else if (options === topics) choiceTitle.textContent = '대화 주제 고르기';
                 else choiceTitle.textContent = '이어서 보낼 말 고르기';
-                choices.replaceChildren();
-                for (const id of options) {
-                    const label = id === switchTopic ? '다른 주제로 이야기하기' : dialogue[id][0];
+                const ids = nudged(last) ? [resumeTopic, switchTopic] : options;
+                for (const id of ids) {
+                    const label = id === resumeTopic ? '이어서 이야기하기' :
+                        id === switchTopic ? '다른 주제로 이야기하기' : dialogue[id][0];
                     const button = el('button', label, id === switchTopic ? 'chat-choice chat-choice-switch' : 'chat-choice');
                     button.type = 'button';
                     button.addEventListener('click', () => sendChoice(id));
                     choices.append(button);
                 }
-            };
-            const renderLog = turns => {
-                log.replaceChildren();
+            }
+
+            function renderLog(turns, now) {
+                const lines = [];
                 for (const turn of turns) {
-                    if (typeof turn?.message === 'string' && typeof turn?.reply === 'string') appendTurn(turn);
+                    if (typeof turn?.message !== 'string' || typeof turn?.reply !== 'string') continue;
+                    lines.push(['user', turn.message]);
+                    if (!pending(turn, now)) {
+                        lines.push(['friend', turn.reply]);
+                        if (typeof turn.idleNudge === 'string') lines.push(['friend', turn.idleNudge]);
+                    }
                 }
-                displayedTurns = turns.length;
-                renderChoices(turns);
-                scrollToLatest();
-            };
+                if (shown.length > lines.length || shown.some(([sender, text], i) =>
+                    lines[i][0] !== sender || lines[i][1] !== text)) {
+                    log.replaceChildren();
+                    shown = [];
+                }
+                for (const [sender, text] of lines.slice(shown.length)) log.append(bubble(sender, text));
+                shown = lines;
+                log.scrollTop = log.scrollHeight;
+            }
+
+            function refresh() {
+                stopTimer();
+                if (!active()) return;
+                const now = Date.now();
+                const turns = messages(key);
+                const last = turns.at(-1);
+                const waiting = pending(last, now);
+                if (waiting) {
+                    idleTurn = undefined;
+                    timer = setTimeout(refresh, last.replyDueAt - now);
+                } else if (typeof last?.reply === 'string' && !last.idleNudge) {
+                    // Only count time while this conversation is open and ready for a choice.
+                    const identity = JSON.stringify(last);
+                    if (idleTurn !== identity) {
+                        idleTurn = identity;
+                        idleDueAt = now + idleMs;
+                    }
+                    if (now >= idleDueAt) {
+                        const updated = {...last, idleNudge: nudges[(turns.length - 1) % nudges.length]};
+                        if (saveTurns([...turns.slice(0, -1), updated])) turns[turns.length - 1] = updated;
+                    } else timer = setTimeout(refresh, idleDueAt - now);
+                }
+
+                if (typing.hidden === waiting) {
+                    typing.hidden = !waiting;
+                    typing.replaceChildren();
+                    if (waiting) {
+                        const dots = el('span', '•••', 'chat-typing-dots');
+                        dots.setAttribute('aria-hidden', 'true');
+                        typing.append(document.createTextNode(friend.name + '님이 입력 중… '), dots);
+                    }
+                }
+                renderLog(turns, now);
+                renderChoices(turns, waiting);
+            }
+
             refreshLog = changedKey => {
-                if (changedKey === key || changedKey === null) renderLog(messages(key));
+                if (changedKey === key || changedKey === null) refresh();
             };
-            renderLog(messages(key));
+            stopRoom = stopTimer;
+            refresh();
 
             function sendChoice(id) {
-                if (getAccountId() !== accountId || location.hash !== hash || !getFriends().some(person => person.id === friend.id)) return;
+                if (!active()) return;
                 const turns = messages(key);
-                if (!nextChoices(turns).includes(id)) {
-                    renderLog(turns);
-                    choiceTitle.focus({preventScroll: true});
+                const last = turns.at(-1);
+                if (pending(last)) return;
+                const options = nudged(last) ? [resumeTopic, switchTopic] : nextChoices(turns);
+                if (!options.includes(id)) {
+                    refresh();
                     return;
                 }
-                const [message, reply] = dialogue[id];
-                const turn = {choiceId: id, message, reply};
-                const updated = [...turns, turn];
-                try {
-                    storage.setItem(key, JSON.stringify(updated));
-                } catch {
-                    status.textContent = '메시지를 저장하지 못했습니다. 브라우저 저장 공간을 확인해주세요.';
-                    return;
+                let updated;
+                if (id === resumeTopic) {
+                    updated = [...turns.slice(0, -1), {...last, idleResumed: true}];
+                } else {
+                    const [message, reply] = dialogue[id];
+                    const replyDueAt = Date.now() + 5000 + Math.floor(Math.random() * 2001);
+                    updated = [...turns, {choiceId: id, message, reply, replyDueAt}];
                 }
-                if (displayedTurns !== turns.length) renderLog(updated);
-                else {
-                    appendTurn(turn);
-                    displayedTurns = updated.length;
-                    renderChoices(updated);
-                    scrollToLatest();
+                if (saveTurns(updated)) {
+                    refresh();
+                    (typing.hidden ? choiceTitle : log).focus({preventScroll: true});
                 }
-                status.textContent = '';
-                choiceTitle.focus({preventScroll: true});
             }
         }
 
         window.addEventListener('storage', event => refreshLog?.(event.key));
         return {
-            close() { routeKey = null; lastHash = null; refreshLog = null; },
+            close() {
+                stopRoom?.();
+                stopRoom = null;
+                routeKey = null;
+                lastHash = null;
+                refreshLog = null;
+            },
             render(hash) {
                 const accountId = getAccountId();
                 const friends = getFriends();
@@ -187,6 +272,8 @@
                 const visibleIds = hash === '#chat' ? friends.map(person => person.id) : friend?.id;
                 const key = JSON.stringify([accountId, hash, visibleIds]);
                 if (routeKey === key) return;
+                stopRoom?.();
+                stopRoom = null;
                 routeKey = key;
                 refreshLog = null;
                 panel.replaceChildren();
