@@ -9,6 +9,8 @@ class Element {
  replaceChildren(...nodes){this.resetCount++;for(const n of this.children)n.parentNode=null;this.children=[];this.append(...nodes);}
  setAttribute(k,v){this.attrs[k]=v;} removeAttribute(k){delete this.attrs[k];}
  addEventListener(k,f){this.events[k]=f;}
+ set src(value){this.source=value;if(value.startsWith('img/'))queueMicrotask(()=>this.events[value.endsWith('ocean.webp')?'error':'load']?.());}
+ get src(){return this.source;}
  querySelector(tag){return walk(this).find(n=>n!==this&&n.tagName===tag.toUpperCase());}
  pause(){this.paused=true;}
  focus(){active=this;} click(){active=this;return this.events.click?.({currentTarget:this});}
@@ -75,8 +77,35 @@ context.window.FakebookSocial={
  const legacy={id:'negative-parent',authorId:'demo-1',author:'가상 친구',text:'이전 부정적 댓글',negative:true,hiddenBy:['alice'],likedBy:[]};
  store.set('fakebookPosts',JSON.stringify([{id:'legacy-post',authorId:'alice',text:'내 글',createdAt:'2026-01-01',comments:[legacy]}]));context.location.hash='#home';handlers.hashchange();
  assert(walk(root).some(n=>n.textContent===legacy.text));assert(!walk(root).some(n=>['댓글 숨기기','다시 표시','숨긴 댓글입니다.'].includes(n.textContent)));
+ // 저장되어 있던 더미 글도 캐러셀에서 내장 사진을 표시합니다.
+ const ambient=require('../js/ambient.js');
+ const demo={id:'sample',demo:true,authorId:'demo-1',author:'가상 친구',text:ambient.TEXTS[34],createdAt:'2026-02-01',savedBy:['alice']};
+ const normal={...demo,id:'normal',demo:false,authorId:'alice',savedBy:[]};
+ assert.equal(ambient.sampleImages({...demo,media:[{id:'existing'}]}).length,0);
+ assert.equal(ambient.sampleImages({...demo,text:ambient.TEXTS[1]}).length,0);
+ context.window.FakebookAmbient=ambient;
+ context.window.FakebookSocial.homePostIds=()=>['sample'];
+ store.set('fakebookPosts',JSON.stringify([demo,normal]));
+ const readsBefore=reads, urlsBefore=created;
+ handlers.storage({key:'fakebookPosts'});await flush();
+ assert(!walk(root.children[0]).some(n=>n.tagName==='IMG'));
+ const sample=root.children[1], photo=walk(sample).find(n=>n.tagName==='IMG');
+ assert.equal(photo.src,'img/posts/coast.webp');assert(photo.alt);
+ const next=walk(sample).find(n=>n.attrs['aria-label']==='다음 첨부 파일');
+ next.click();await flush();
+ assert(walk(sample).some(n=>n.textContent==='첨부 파일을 불러오지 못했습니다.'));
+ icons('heart',sample)[0].click();
+ assert.equal(root.children[1],sample);assert.equal(walk(sample).find(n=>n.tagName==='IMG'),photo);
+ assert(walk(sample).find(n=>n.attrs['aria-label']==='1 / 2').hidden);
+ context.location.hash='#saved';handlers.hashchange();await flush();assert.equal(root.children[0],sample);
+ nodes.profilePosts=new Element();
+ context.window.FakebookSocial.profileId=()=>demo.authorId;
+ context.location.hash='#profile/demo-1';handlers.hashchange();await flush();
+ assert.equal(walk(nodes.profilePosts).find(n=>n.tagName==='IMG').src,photo.src);
+ assert.equal(reads,readsBefore);assert.equal(created,urlsBefore);
  console.log('PASS: post/comment/reply likes and bookmarks reuse DOM/focus; editor drafts survive; failed saves preserve state; comment update retains other cards and image/video playback/URLs; saved removal releases URLs and preserves empty state');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
 
 

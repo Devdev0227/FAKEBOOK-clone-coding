@@ -409,6 +409,25 @@
     }
 ];
     const TEXTS = CONTENT.map(item => item.text);
+    // The keys match the existing post templates. Photos are bundled with the site.
+    const SAMPLE_IMAGES = new Map([
+        [0, [['posts/path.webp', '아침 햇살이 비치는 동네 산책길']]],
+        [2, [['profiles/books.webp', '책 사진']]],
+        [4, [['posts/coffee.webp', '카페 테이블에 놓인 아이스 라테와 페이스트리']]],
+        [6, [['profiles/lake.webp', '여행 중 본 호수'], ['profiles/mountain.webp', '구름 아래 산봉우리']]],
+        [10, [['profiles/poppies.webp', '산책 중 발견한 양귀비꽃']]],
+        [20, [['posts/cookies.webp', '유산지 위에 놓인 갓 구운 쿠키']]],
+        [25, [['profiles/sunset.webp', '저녁 노을이 물든 하늘']]],
+        [32, [['posts/rice.webp', '접시에 담은 집에서 만든 김치볶음밥']]],
+        [34, [['posts/coast.webp', '모래사장으로 밀려오는 작은 파도'], ['profiles/ocean.webp', '해변에서 바라본 바다']]],
+        [37, [['posts/cat.webp', '골목 턱 옆에 앉은 줄무늬 고양이']]],
+        [39, [['profiles/sunrise.webp', '해가 떠오르는 풍경']]]
+    ].map(([index, photos]) => [TEXTS[index], photos]));
+
+    function sampleImages(post) {
+        if (!post.demo || post.media?.length) return [];
+        return (SAMPLE_IMAGES.get(post.text) || []).map(([path, alt]) => ({src: 'img/' + path, alt}));
+    }
     const AVATARS = Object.freeze({
         default: ['img/default-avatar.svg'],
         face: Array.from({length:8}, (_,i)=>`img/profiles/face-${String(i+1).padStart(2,'0')}.svg`),
@@ -1280,10 +1299,11 @@
         function tick(id) { if (!id) return false; const requests=tickRequests(id); const own=tickOwnConversations(id); const posts=tickPosts(id); const defenses=tickDefenses(id); const commentLikes=tickCommentLikes(); return Boolean(requests||own||posts||defenses||commentLikes); }
         return {boot,tick,tickRequests,tickPosts,tickOwnConversations,tickDefenses,tickCommentLikes,autoComment,conversationPair,conversationOptions,resolveCommentPair,positiveCandidates,decoratePosts,negativeCandidates,friends,shuffle,recommendations,ensureHomeNegative,selectHomePosts,limits:LIMITS,get profiles(){return pool;}};
     }
-    const api={create,LIMITS,TEXTS,CONTENT,AVATARS,TEMPLATE_PAIRS,OWN_PAIRS,OWN_COMMENT_PAIRS,POSITIVE_COMMENTS,SECONDARY_DEFENSES,NEGATIVE_COMMENTS,DEFENSE_COMMENTS};
+    const api={create,sampleImages,LIMITS,TEXTS,CONTENT,AVATARS,TEMPLATE_PAIRS,OWN_PAIRS,OWN_COMMENT_PAIRS,POSITIVE_COMMENTS,SECONDARY_DEFENSES,NEGATIVE_COMMENTS,DEFENSE_COMMENTS};
     if (typeof module!=='undefined' && module.exports) module.exports=api;
     else scope.FakebookAmbient=api;
 })(typeof window!=='undefined'?window:globalThis);
+
 
 
 
