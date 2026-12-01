@@ -732,11 +732,26 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
 .chat-bubble { max-width: 85%; width: fit-content; padding: 9px 12px; border-radius: 14px; overflow-wrap: anywhere; line-height: 1.5; }
 .chat-bubble-user { align-self: flex-end; color: #fff; background: #1763b5; }
 .chat-bubble-friend { align-self: flex-start; background: #e4e6eb; }
-.chat-form { display: flex; align-items: stretch; gap: 8px; }
-.chat-form input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #ccd0d5; border-radius: 8px; font-size: 16px; }
-.chat-form button { flex-shrink: 0; }
+.social-panel .chat-choice-title { margin: 14px 0 8px; font-size: 16px; }
+.chat-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.chat-choice {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #bfd9f1;
+    border-radius: 8px;
+    color: #14528e;
+    background: #edf5ff;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.chat-choice:hover { background: #dcecff; }
+.chat-choice-switch { grid-column: 1 / -1; color: #41454b; background: #f4f5f6; border-color: #dddfe2; }
+.chat-choice-switch:hover { background: #e8eaed; }
 .chat-status:not(:empty) { margin-top: 8px; color: #b42318; }
 .chat-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 600px) {
     .chat-log { height: clamp(160px, 34dvh, 340px); }
+    .chat-choice { padding-inline: 9px; font-size: 14px; }
 }
+
