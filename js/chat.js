@@ -1,26 +1,49 @@
 (() => {
     'use strict';
 
-    const rules = [
-        [/고마워|감사/, ['천만에! 😊', '언제든지!']],
-        [/잘 자|잘자|굿나잇|이따 봐|다음에 봐/, ['푹 쉬고 다음에 또 얘기하자!', '응, 나중에 또 봐 👋']],
-        [/먹|밥|음식|요리|맛집|치킨|피자/, ['그 얘기 들으니까 배고파진다. 뭐가 제일 맛있었어?', '맛있는 거 좋지! 요즘 자주 먹는 메뉴 있어?']],
-        [/운동|러닝|달리|헬스|수영|산책/, ['운동하고 나면 기분이 상쾌하더라. 오늘은 뭐 했어?', '꾸준히 하는 게 제일 어려운 것 같아. 요즘 자주 해?']],
-        [/음악|노래|플레이리스트|이어폰|앨범/, ['요즘 반복해서 듣는 노래 있어? 추천해줘 🎧', '난 걷다가 마음에 드는 곡이 나오면 그 길이 더 좋더라. 어떤 음악 좋아해?']],
-        [/영화|드라마|넷플릭스/, ['요즘 재밌게 본 작품 있어? 🎬', '나도 볼 거 찾고 있었어. 어떤 장르 좋아해?']],
-        [/게임|플레이|스팀/, ['요즘 어떤 게임 해? 🎮', '친구랑 같이 하는 게임이 재밌더라. 넌 혼자 하는 편이야?']],
-        [/공부|과제|시험|수업/, ['조금씩 해두면 마음이 편하더라. 오늘은 뭐 하고 있어?', '고생 많아. 중간에 쉬어가면서 해!']],
-        [/여행|바다|휴가|공항/, ['가보고 싶은 곳 있어? 난 요즘 바다 보고 싶더라.', '여행은 계획 짤 때부터 설레지. 어디 생각 중이야?']],
-        [/날씨|비가|비 와|눈이|더워|추워/, ['날씨에 따라 하루 분위기도 달라지더라. 거기는 어때?', '이런 날엔 집에서 쉬는 것도 좋지. 오늘 뭐 할 거야?']],
-        [/^(안녕|하이|반가워|ㅎㅇ|hello\b|hi\b)/i, ['안녕! 오늘 하루 어때? 👋', '반가워! 뭐 하고 있었어?']]
-    ];
-    const fallback = ['그렇구나. 오늘은 어떤 하루였어?', '우리 음식이나 음악 얘기할까? 요즘 좋아하는 거 있어?', '나랑 영화나 게임 같은 얘기도 해보자!'];
-    const maxMessageLength = 500;
+    const topics = ['food', 'exercise', 'music', 'movie', 'games', 'travel'];
+    const switchTopic = 'switch-topic';
+    // 저장된 대화를 이어갈 수 있도록 선택지 ID는 문구를 다듬어도 유지합니다.
+    // 각 항목은 보낼 메시지, 친구의 답장, 그 답장 뒤에 제시할 선택지입니다.
+    const dialogue = {
+        food: ['오늘은 무슨 음식을 먹었어?', '점심에 김치볶음밥 먹었어. 계란도 올렸지!', ['food-cook', 'food-spicy']],
+        'food-cook': ['직접 만든 거야?', '응! 남은 김치랑 밥을 같이 볶았어. 마지막에 참기름도 조금 넣었어.', ['food-tip']],
+        'food-spicy': ['많이 매웠어?', '살짝 매콤했어. 반숙 계란이랑 먹으니까 딱 좋더라.', ['food-mild']],
+        'food-tip': ['나도 만들어볼래. 팁 있어?', '김치를 먼저 볶고 밥을 넣어봐. 밥알도 덜 뭉치고 맛있더라.'],
+        'food-mild': ['덜 맵게 먹으려면 어떻게 해?', '고추장은 빼고 김치 양을 줄여봐. 계란을 하나 더 올려도 좋고.'],
+        exercise: ['오늘은 어떤 운동 했어?', '저녁에 집 근처 공원에서 20분 정도 뛰었어.', ['exercise-pace', 'exercise-route']],
+        'exercise-pace': ['어느 정도 속도로 뛰었어?', '옆 사람과 얘기할 수 있을 만큼 천천히. 오랜만이라 무리하지 않았어.', ['exercise-break']],
+        'exercise-route': ['공원 코스는 어땠어?', '연못을 한 바퀴 도는 길이야. 저녁엔 조명이 켜져서 분위기가 좋더라.', ['exercise-time']],
+        'exercise-break': ['중간에 걷기도 했어?', '응, 숨이 가빠지면 잠깐 걷고 다시 뛰었어. 그렇게 하니 끝까지 가기 편했어.'],
+        'exercise-time': ['언제 가면 덜 붐벼?', '내가 간 평일 저녁에는 한산했어. 주말엔 아침이 더 조용할 것 같아.'],
+        music: ['요즘 어떤 노래를 자주 들어?', '집에 돌아오는 길에 잔잔한 어쿠스틱 곡을 자주 들어.', ['music-mood', 'music-list']],
+        'music-mood': ['어쿠스틱 곡이 좋은 이유가 있어?', '기타 소리가 선명해서 좋아. 하루 종일 바쁘다가 들으면 차분해지더라.', ['music-place']],
+        'music-list': ['플레이리스트는 어떻게 골라?', '처음에는 가볍게 시작하고 뒤로 갈수록 차분한 곡을 넣어.', ['music-start']],
+        'music-place': ['집에서도 그런 음악을 들어?', '응, 책 읽을 때는 가사가 없는 기타 연주곡을 작게 틀어놔.'],
+        'music-start': ['첫 곡은 어떤 게 좋아?', '리듬이 가볍고 기타가 잘 들리는 곡. 첫 곡부터 너무 느리면 졸리더라.'],
+        movie: ['최근에 어떤 영화 봤어?', '지난 주말에 오래된 우주 탐사 영화를 다시 봤어.', ['movie-scene', 'movie-theater']],
+        'movie-scene': ['어떤 장면이 기억에 남았어?', '창밖으로 지구를 바라보는 장면. 대사가 없어서 더 오래 기억에 남았어.', ['movie-music']],
+        'movie-theater': ['영화관에서 봤어?', '집에서 봤어. 불 끄고 간식도 챙겨서 작은 영화관처럼 해놓고 봤지.', ['movie-snack']],
+        'movie-music': ['그 장면에 음악은 나왔어?', '잔잔하게 깔렸어. 우주선 안의 작은 소리까지 잘 들려서 좋았어.'],
+        'movie-snack': ['무슨 간식을 먹었어?', '버터 팝콘! 다음에는 짭짤한 과자도 좀 준비해보려고.'],
+        games: ['요즘 무슨 게임 해?', '친구랑 보물찾기하는 협동 게임을 하고 있어.', ['games-team', 'games-moment']],
+        'games-team': ['서로 역할을 나눠서 해?', '응, 나는 단서를 찾고 친구는 지도에 표시해. 중간에 역할을 바꾸기도 해.', ['games-role']],
+        'games-moment': ['어떤 순간이 제일 재밌었어?', '둘 다 같은 힌트를 다르게 해석해서 엉뚱한 곳에서 마주쳤을 때가 제일 웃겼어.', ['games-treasure']],
+        'games-role': ['어느 역할이 더 재밌어?', '난 단서 찾는 게 좋아. 친구가 지도 보고 길을 안내해주면 같이 모험하는 느낌이거든.'],
+        'games-treasure': ['그래서 보물은 찾았어?', '응! 처음 지나쳤던 작은 다리 아래에 있었어. 한 바퀴를 다 돌아서야 알았지.'],
+        travel: ['다음에 어디로 여행 가고 싶어?', '기차 타고 바닷가 소도시에 가보고 싶어.', ['travel-food', 'travel-time']],
+        'travel-food': ['거기서 뭐 먹고 싶어?', '시장에 들러서 갓 튀긴 어묵이랑 따뜻한 국물을 먹고 싶어.', ['travel-market']],
+        'travel-time': ['바닷가에는 언제 갈 거야?', '해 질 무렵! 방파제에 앉아서 하늘 색이 바뀌는 걸 보고 싶어.', ['travel-photo']],
+        'travel-market': ['시장에서 또 뭐 하고 싶어?', '가게를 한 바퀴 둘러보고 집에 가져갈 간식도 하나 사려고.'],
+        'travel-photo': ['노을 사진도 찍을 거야?', '딱 한 장 찍고 나머지 시간에는 파도 소리 들으면서 눈으로 보고 싶어.'],
+        [switchTopic]: ['다른 주제로 이야기하자.', '좋아! 무슨 얘기 할까?', topics]
+    };
 
-    function replyTo(message, previous) {
-        const choices = rules.find(([pattern]) => pattern.test(message))?.[1] || fallback;
-        const alternatives = choices.filter(reply => reply !== previous);
-        return alternatives[Math.floor(Math.random() * alternatives.length)];
+    function nextChoices(turns) {
+        const id = turns.at(-1)?.choiceId;
+        if (!Object.hasOwn(dialogue, id)) return topics;
+        const followUps = dialogue[id][2] || [];
+        return id === switchTopic ? followUps : [...followUps, switchTopic];
     }
 
     function create({panel, el, image, getFriends, getAccountId, storage}) {
@@ -38,7 +61,7 @@
         }
 
         function list(friends) {
-            panel.append(el('h1', '채팅'), el('p', '더미 친구가 주제에 맞춰 자동으로 답장합니다.', 'social-hint'));
+            panel.append(el('h1', '채팅'), el('p', '친구를 고르고 준비된 질문으로 대화를 시작해보세요.', 'social-hint'));
             if (!friends.length) {
                 const link = el('a', '친구 탭 열기', 'social-button');
                 link.href = '#friends';
@@ -72,20 +95,15 @@
             log.setAttribute('role', 'log');
             log.setAttribute('aria-label', friend.name + '님과의 대화');
             log.tabIndex = 0;
-            const hint = el('p', '인사, 음식, 운동, 음악 같은 주제로 대화를 시작해보세요.', 'social-hint');
+            const choiceTitle = el('h2', '', 'chat-choice-title');
+            choiceTitle.id = 'chat-choices-title';
+            choiceTitle.tabIndex = -1;
+            const choices = el('div', undefined, 'chat-choices');
+            choices.setAttribute('role', 'group');
+            choices.setAttribute('aria-labelledby', choiceTitle.id);
             const status = el('p', '', 'chat-status');
             status.setAttribute('role', 'status');
-            const form = el('form', undefined, 'chat-form');
-            const input = el('input');
-            input.type = 'text';
-            input.required = true;
-            input.maxLength = maxMessageLength;
-            input.placeholder = '메시지를 입력하세요';
-            input.setAttribute('aria-label', '메시지');
-            const send = el('button', '보내기', 'social-button primary');
-            send.type = 'submit';
-            form.append(input, send);
-            panel.append(log, hint, form, status);
+            panel.append(log, choiceTitle, choices, status);
 
             const key = 'fakebookChat:' + encodeURIComponent(accountId) + ':' + encodeURIComponent(friend.id);
             const bubble = (sender, text) => {
@@ -95,35 +113,60 @@
             };
             const appendTurn = turn => log.append(bubble('user', turn.message), bubble('friend', turn.reply));
             const scrollToLatest = () => { log.scrollTop = log.scrollHeight; };
-            const renderLog = () => {
+            let displayedTurns = 0;
+            const renderChoices = turns => {
+                const options = nextChoices(turns);
+                choiceTitle.textContent = options === topics ? '대화 주제 고르기' : '이어서 보낼 말 고르기';
+                choices.replaceChildren();
+                for (const id of options) {
+                    const label = id === switchTopic ? '다른 주제로 이야기하기' : dialogue[id][0];
+                    const button = el('button', label, id === switchTopic ? 'chat-choice chat-choice-switch' : 'chat-choice');
+                    button.type = 'button';
+                    button.addEventListener('click', () => sendChoice(id));
+                    choices.append(button);
+                }
+            };
+            const renderLog = turns => {
                 log.replaceChildren();
-                for (const turn of messages(key)) {
+                for (const turn of turns) {
                     if (typeof turn?.message === 'string' && typeof turn?.reply === 'string') appendTurn(turn);
                 }
+                displayedTurns = turns.length;
+                renderChoices(turns);
                 scrollToLatest();
             };
-            refreshLog = changedKey => { if (changedKey === key || changedKey === null) renderLog(); };
-            renderLog();
+            refreshLog = changedKey => {
+                if (changedKey === key || changedKey === null) renderLog(messages(key));
+            };
+            renderLog(messages(key));
 
-            form.addEventListener('submit', event => {
-                event.preventDefault();
+            function sendChoice(id) {
                 if (getAccountId() !== accountId || location.hash !== hash || !getFriends().some(person => person.id === friend.id)) return;
-                const message = input.value.trim();
-                if (!message || message.length > maxMessageLength) return;
                 const turns = messages(key);
-                const turn = {message, reply: replyTo(message, turns.at(-1)?.reply)};
+                if (!nextChoices(turns).includes(id)) {
+                    renderLog(turns);
+                    choiceTitle.focus({preventScroll: true});
+                    return;
+                }
+                const [message, reply] = dialogue[id];
+                const turn = {choiceId: id, message, reply};
+                const updated = [...turns, turn];
                 try {
-                    storage.setItem(key, JSON.stringify([...turns, turn]));
+                    storage.setItem(key, JSON.stringify(updated));
                 } catch {
                     status.textContent = '메시지를 저장하지 못했습니다. 브라우저 저장 공간을 확인해주세요.';
                     return;
                 }
-                appendTurn(turn);
+                if (displayedTurns !== turns.length) renderLog(updated);
+                else {
+                    appendTurn(turn);
+                    displayedTurns = updated.length;
+                    renderChoices(updated);
+                    scrollToLatest();
+                }
                 status.textContent = '';
-                input.value = '';
-                input.focus();
-                scrollToLatest();
-            });
+                choiceTitle.focus({preventScroll: true});
+            }
         }
 
         window.addEventListener('storage', event => refreshLog?.(event.key));
@@ -158,3 +201,4 @@
 
     window.FakebookChat = {create};
 })();
+
