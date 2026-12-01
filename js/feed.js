@@ -89,6 +89,15 @@
         else { element.alt = file.name || '첨부 사진'; element.loading = 'lazy'; }
         return element;
     }
+    function loadSampleImage({src, alt}) {
+        const image = document.createElement('img');
+        image.alt = alt;
+        return new Promise((resolve, reject) => {
+            image.addEventListener('load', () => resolve(image), {once: true});
+            image.addEventListener('error', () => reject(new Error('첨부 사진을 찾을 수 없습니다.')), {once: true});
+            image.src = src;
+        });
+    }
     function preview() {
         clearPreview(); if (!selected.length) return;
         const files=[...selected], name=textElement('p', files[0].name); name.className='attachment-hint';
@@ -337,7 +346,9 @@
                     else error.textContent = '저장하지 못했습니다. 내용을 유지했으니 다시 시도해주세요.';
                 });
             }
-            const mediaKey = JSON.stringify(post.media);
+            const sampleImages = window.FakebookAmbient?.sampleImages(post) || [];
+            const mediaCount = sampleImages.length || post.media.length;
+            const mediaKey = JSON.stringify(sampleImages.length ? sampleImages : post.media);
             const keepMedia = previous?.mediaKey === mediaKey;
             if (previous && !keepMedia) { previous.carousel?.dispose(); previous.urls.forEach(URL.revokeObjectURL); }
             const gallery = keepMedia ? previous.gallery : document.createElement('div');
@@ -354,8 +365,9 @@
             article.append(form);
             const view = {article, gallery, mediaKey, signature, bindings, urls: keepMedia ? previous.urls : [], carousel: keepMedia ? previous.carousel : null};
             renderedPosts.set(post.id, view); ordered.push(article);
-            if (!keepMedia && post.media.length) {
-                view.carousel=window.FakebookCarousel.create({count:post.media.length,load:async index=> {
+            if (!keepMedia && mediaCount) {
+                view.carousel=window.FakebookCarousel.create({count:mediaCount,load:async index=> {
+                    if (sampleImages.length) return loadSampleImage(sampleImages[index]);
                     const file=await getFile(post.media[index].id);
                     if (renderedPosts.get(post.id)?.gallery !== gallery) return null;
                     if (!file || !allowed.has(file.type)) throw new Error('첨부 파일을 찾을 수 없습니다.');
@@ -401,6 +413,7 @@
     window.addEventListener('pagehide', event => { if (!event.persisted) { previewCarousel?.dispose(); previewUrls.forEach(URL.revokeObjectURL); releaseViews(); } });
     render();
 })();
+
 
 
 
