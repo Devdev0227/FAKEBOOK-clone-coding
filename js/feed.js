@@ -67,11 +67,19 @@
         return null;
     }
     const MAX_MEDIA_COUNT = 10, MAX_MEDIA_BYTES = 100 * 1024 * 1024;
+    function attachmentError(files, retainedCount = 0) {
+        if (retainedCount + files.length > MAX_MEDIA_COUNT) return '첨부 파일은 최대 10개까지 선택할 수 있습니다.';
+        if (files.some(file => file.size > MAX_MEDIA_BYTES)) return '첨부 파일은 한 개당 100MB 이하여야 합니다.';
+        if (files.some(file => !attachmentType(file))) {
+            return '지원하지 않는 파일 형식입니다. 동영상은 MP4, WebM, Ogg를 사용해주세요. MOV는 MP4(H.264)로 변환해주세요.';
+        }
+        return '';
+    }
     let selected = [], previewUrls = [], previewCarousel = null;
     const renderedPosts = new Map();
     let renderedRoot = null, renderedActor = null;
     function releaseViews() {
-        for (const view of renderedPosts.values()) { view.carousel?.dispose(); view.urls.forEach(URL.revokeObjectURL); }
+        for (const view of renderedPosts.values()) { view.editor?.dispose(); view.carousel?.dispose(); view.urls.forEach(URL.revokeObjectURL); }
         renderedPosts.clear();
     }
     function syncIcons(view, post, user) {
@@ -130,12 +138,7 @@
     }
     input.addEventListener('change', () => {
         const files = [...input.files];
-        let error = '';
-        if (files.length > MAX_MEDIA_COUNT) error = '첨부 파일은 최대 10개까지 선택할 수 있습니다.';
-        else if (files.some(file => file.size > MAX_MEDIA_BYTES)) error = '첨부 파일은 한 개당 100MB 이하여야 합니다.';
-        else if (files.some(file => !attachmentType(file))) {
-            error = '지원하지 않는 파일 형식입니다. 동영상은 MP4, WebM, Ogg를 사용해주세요. MOV는 MP4(H.264)로 변환해주세요.';
-        }
+        const error = attachmentError(files);
         selected = error ? [] : files;
         if (error) input.value = '';
         message(error);
@@ -328,6 +331,192 @@
 
     homeMore?.addEventListener('click', showMoreHomePosts);
 
+    function createPostEditor(postId, ownerId) {
+        const form = document.createElement('form');
+        form.className = 'post-edit-form';
+        form.hidden = true;
+        const field = document.createElement('textarea');
+        field.setAttribute('aria-label', '게시물 내용 수정');
+        const pickerId = 'edit-media-' + postId;
+        const picker = document.createElement('input');
+        picker.id = pickerId;
+        picker.type = 'file';
+        picker.accept = input.accept;
+        picker.multiple = true;
+        picker.className = 'attachment-input';
+        const label = textElement('label', '사진·동영상 추가');
+        label.htmlFor = pickerId;
+        label.className = 'attachment-button';
+        const pickerWrap = document.createElement('div');
+        pickerWrap.className = 'attachment-picker';
+        pickerWrap.append(picker, label);
+        const hint = textElement('p', '최대 10개 · 파일당 100MB');
+        hint.className = 'attachment-hint';
+        const previewRoot = document.createElement('div');
+        previewRoot.className = 'media-grid post-edit-preview';
+        const error = textElement('p', '');
+        error.setAttribute('role', 'status');
+        const saveButton = textElement('button', '수정 저장');
+        saveButton.type = 'submit';
+        const controls = document.createElement('div');
+        controls.className = 'post-edit-actions';
+        let body, gallery, baseline, carousel, urls = [], draft = [], saving = false;
+
+        function resetPreview() {
+            carousel?.dispose();
+            carousel = null;
+            urls.forEach(URL.revokeObjectURL);
+            urls = [];
+            previewRoot.replaceChildren();
+        }
+
+        const remove = button('현재 첨부 삭제', () => {
+            if (!carousel || saving) return;
+            const index = carousel.currentIndex;
+            draft.splice(index, 1);
+            error.textContent = '';
+            showPreview(index);
+            if (draft.length) remove.focus();
+            else picker.focus();
+        });
+        function showPreview(index = 0) {
+            resetPreview();
+            if (!draft.length) return;
+            const items = [...draft], previewFiles = urls;
+            const name = textElement('p', '');
+            name.className = 'attachment-hint';
+            const describe = i => { name.textContent = `${i + 1} / ${items.length} · ${items[i].file?.name || '기존 첨부'}`; };
+            carousel = window.FakebookCarousel.create({
+                count: items.length, label: '수정 첨부 미리보기', onChange: describe,
+                load: async i => {
+                    const file = items[i].file || await getFile(items[i].id);
+                    if (previewFiles !== urls) return null;
+                    const type = file && attachmentType(file);
+                    if (!type) throw new Error('첨부 파일을 찾을 수 없습니다.');
+                    return mediaElement(file, type, previewFiles);
+                }
+            });
+            if (index) carousel.goTo(Math.min(index, items.length - 1));
+            previewRoot.append(carousel.element, name, remove);
+        }
+
+        function syncVisibility() {
+            body.hidden = gallery.hidden = editButton.hidden = !form.hidden;
+        }
+        function close() {
+            form.hidden = true;
+            draft = [];
+            picker.value = '';
+            resetPreview();
+            syncVisibility();
+        }
+        const editButton = button('게시물 수정', () => {
+            const post = getPosts().find(item => item.id === postId);
+            if (!post || current()?.id !== ownerId || post.authorId !== ownerId) return;
+            baseline = post;
+            draft = [...post.media];
+            field.value = post.text || '';
+            error.textContent = '';
+            form.hidden = false;
+            gallery.querySelectorAll?.('video').forEach(video => video.pause());
+            syncVisibility();
+            showPreview();
+            field.focus();
+        });
+        const cancel = button('수정 취소', () => {
+            if (saving) return;
+            close();
+            editButton.focus();
+        });
+        controls.append(saveButton, cancel);
+        form.append(field, pickerWrap, hint, previewRoot, error, controls);
+        picker.addEventListener('change', () => {
+            if (saving || form.hidden) return;
+            const files = [...picker.files];
+            picker.value = '';
+            if (!files.length) return;
+            const invalid = attachmentError(files, draft.length);
+            error.textContent = invalid;
+            if (invalid) return;
+            const firstNew = draft.length;
+            draft.push(...files.map(file => ({id: uid(), file})));
+            showPreview(firstNew);
+        });
+
+        const sameMedia = (a, b) => a.length === b.length && a.every((item, i) => item.id === b[i].id);
+        function latestTarget() {
+            const posts = getPosts();
+            const target = posts.find(item => item.id === postId);
+            if (!target || target.authorId !== ownerId || current()?.id !== ownerId || form.hidden) {
+                throw new Error('작성자만 수정할 수 있습니다.');
+            }
+            if (target.text !== baseline.text || !sameMedia(target.media, baseline.media)) {
+                throw new Error('게시물이 다른 곳에서 변경되었습니다. 수정을 취소한 뒤 다시 열어주세요.');
+            }
+            return {posts, target};
+        }
+        const deleteFiles = ids => filesTransaction('readwrite', store => ids.forEach(id => store.delete(id)));
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (saving || form.hidden) return;
+            const text = field.value.trim();
+            if (!text && !draft.length) {
+                error.textContent = '내용 또는 첨부 파일이 있어야 합니다.';
+                field.focus();
+                return;
+            }
+            const changedMedia = !sameMedia(draft, baseline.media);
+            const added = draft.filter(item => item.file);
+            const keptIds = new Set(draft.map(item => item.id));
+            const removedIds = baseline.media.filter(item => !keptIds.has(item.id)).map(item => item.id);
+            saving = saveButton.disabled = cancel.disabled = picker.disabled = remove.disabled = field.disabled = true;
+            let staged = false;
+            try {
+                let {posts, target} = latestTarget();
+                if (!changedMedia && text === (target.text || '')) { close(); return; }
+                if (changedMedia) {
+                    const files = await Promise.all(draft.map(item => item.file || getFile(item.id)));
+                    if (added.length) {
+                        await filesTransaction('readwrite', store => added.forEach(item => store.put(item.file, item.id)));
+                        staged = true;
+                    }
+                    ({posts, target} = latestTarget());
+                    target.media = draft.map(({file, ...item}) => item);
+                    target.hasVideo = files.some(file => file && attachmentType(file)?.startsWith('video/'));
+                }
+                target.text = text;
+                target.updatedAt = new Date().toISOString();
+                if (!save(posts)) throw new Error('저장하지 못했습니다. 변경사항을 유지했으니 다시 시도해주세요.');
+            } catch (failure) {
+                if (staged) await deleteFiles(added.map(item => item.id)).catch(() => {});
+                error.textContent = failure?.message || '첨부 파일을 저장하지 못했습니다. 다시 시도해주세요.';
+                return;
+            } finally {
+                saving = saveButton.disabled = cancel.disabled = picker.disabled = remove.disabled = field.disabled = false;
+            }
+            close();
+            message('게시물이 수정되었습니다.');
+            render();
+            if (removedIds.length) {
+                const referenced = new Set(getPosts().flatMap(post => post.media.map(item => item.id)));
+                const unreferenced = removedIds.filter(id => !referenced.has(id));
+                if (unreferenced.length) deleteFiles(unreferenced).catch(() => message('게시물은 수정되었지만 첨부 파일 정리에 실패했습니다.'));
+            }
+        });
+
+        return {
+            get open() { return !form.hidden; },
+            mount(article, controls, nextBody, nextGallery) {
+                body = nextBody;
+                gallery = nextGallery;
+                controls.append(editButton);
+                article.append(form);
+                syncVisibility();
+            },
+            dispose: close
+        };
+    }
+
     async function render() {
         const user = current(); if (!user?.id) { location.href = 'index.html'; return; }
         if (homeActor !== user.id) {
@@ -388,41 +577,19 @@
             })));
             const body = textElement('p', displayText(post));
             article.append(header, body);
-            if (post.authorId === user.id) {
-                const editForm = document.createElement('form'); editForm.className = 'post-edit-form'; editForm.hidden = true;
-                const field = document.createElement('textarea'); field.value = post.text || '';
-                field.setAttribute('aria-label', '게시물 내용 수정');
-                const error = textElement('p', ''); error.setAttribute('role', 'status');
-                const saveButton = document.createElement('button'); saveButton.type = 'submit'; saveButton.textContent = '수정 저장';
-                const editButton = button('게시물 수정', () => {
-                    field.value = post.text || ''; error.textContent = '';
-                    editForm.hidden = false; body.hidden = true; editButton.hidden = true; field.focus();
-                });
-                const cancel = button('수정 취소', () => {
-                    editForm.hidden = true; body.hidden = false; editButton.hidden = false; editButton.focus();
-                });
-                const controls = document.createElement('div'); controls.className = 'post-edit-actions'; controls.append(saveButton, cancel);
-                editForm.append(field, error, controls); manageButtons.append(editButton); article.append(editForm);
-                editForm.addEventListener('submit', event => {
-                    event.preventDefault();
-                    const actor = current();
-                    const posts = getPosts(); const target = posts.find(item => item.id === post.id);
-                    if (!target || actor?.id !== target.authorId) { error.textContent = '작성자만 수정할 수 있습니다.'; return; }
-                    const text = field.value.trim();
-                    if (!text && !target.media.length) { error.textContent = '내용 또는 첨부 파일이 있어야 합니다.'; field.focus(); return; }
-                    if (text === (target.text || '')) { editForm.hidden = true; body.hidden = false; editButton.hidden = false; return; }
-                    target.text = text; target.updatedAt = new Date().toISOString();
-                    if (save(posts)) { message('게시물이 수정되었습니다.'); render(); }
-                    else error.textContent = '저장하지 못했습니다. 내용을 유지했으니 다시 시도해주세요.';
-                });
-            }
             const sampleImages = window.FakebookAmbient?.sampleImages(post) || [];
             const mediaCount = sampleImages.length || post.media.length;
             const mediaKey = JSON.stringify(sampleImages.length ? sampleImages : post.media);
             const keepMedia = previous?.mediaKey === mediaKey;
             if (previous && !keepMedia) { previous.carousel?.dispose(); previous.urls.forEach(URL.revokeObjectURL); }
             const gallery = keepMedia ? previous.gallery : document.createElement('div');
-            gallery.className = 'media-grid'; article.append(gallery);
+            gallery.className = 'media-grid';
+            const editor = post.authorId === user.id
+                ? (previous?.editor?.open ? previous.editor : createPostEditor(post.id, user.id))
+                : null;
+            if (previous?.editor !== editor) previous?.editor?.dispose();
+            editor?.mount(article, manageButtons, body, gallery);
+            article.append(gallery);
             const actions = document.createElement('div'); actions.className = 'post-actions';
             const heart = iconButton('heart', post.legacyLikes + post.likedBy.length, post.likedBy.includes(user.id), event => changeReaction(post.id, 'heart', target => target, event.currentTarget));
             const bookmark = iconButton('bookmark', 0, post.savedBy.includes(user.id), event => changeReaction(post.id, 'bookmark', target => target, event.currentTarget));
@@ -433,7 +600,7 @@
             for (const comment of post.comments) article.append(commentRow(post.id, comment, user, null, bindings));
             const form = commentForm('댓글', text => change(post.id, (target, actor) => target.comments.push(newComment(actor, text))));
             article.append(form);
-            const view = {article, gallery, mediaKey, signature, bindings, urls: keepMedia ? previous.urls : [], carousel: keepMedia ? previous.carousel : null};
+            const view = {article, gallery, mediaKey, signature, bindings, editor, urls: keepMedia ? previous.urls : [], carousel: keepMedia ? previous.carousel : null};
             renderedPosts.set(post.id, view); ordered.push(article);
             if (!keepMedia && mediaCount) {
                 view.carousel=window.FakebookCarousel.create({count:mediaCount,load:async index=> {
@@ -451,7 +618,7 @@
         }
         const visibleIds = new Set(posts.map(post => post.id));
         for (const [id, view] of renderedPosts) {
-            if (!visibleIds.has(id)) { view.carousel?.dispose(); view.urls.forEach(URL.revokeObjectURL); renderedPosts.delete(id); }
+            if (!visibleIds.has(id)) { view.editor?.dispose(); view.carousel?.dispose(); view.urls.forEach(URL.revokeObjectURL); renderedPosts.delete(id); }
         }
         // 순서가 같은 카드는 이동하지 않고, 변경된 카드만 교체합니다.
         ordered.forEach((article, index) => {
