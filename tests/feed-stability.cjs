@@ -65,13 +65,16 @@ context.window.FakebookSocial={
  // 편집 중 다른 버튼을 눌러도 입력 내용과 펼친 폼을 보존.
  click('게시물 수정',a);let editor=walk(a).find(n=>n.className==='post-edit-form');editor.children[0].value='아직 저장하지 않은 초안';icons('heart',a)[0].click();assert.equal(editor.hidden,false);assert.equal(editor.children[0].value,'아직 저장하지 않은 초안');assert.equal(root.children[0],a);
  click('수정 취소',editor);
+ // 기존 첨부 미리보기 조회는 시작됐지만, 취소 후에는 URL을 만들지 않습니다.
+ await flush();
+ assert.equal(reads,3);assert.equal(created,2);
  // 저장 실패 시 화면의 선택 상태가 앞서 바뀌지 않음.
  fail=true;const pressed=heart.attrs['aria-pressed'];heart.click();assert.equal(heart.attrs['aria-pressed'],pressed);assert.equal(root.children[0],a);fail=false;
  // 댓글 추가는 해당 카드만 바꾸고 미디어와 나머지 카드는 그대로 유지.
  let form=a.children.find(n=>n.className==='feed-comments');form.children[0].value='추가 댓글';form.events.submit({preventDefault(){}});await flush();
- const updated=root.children[0];assert.notEqual(updated,a);assert.equal(root.children[1],b);assert.equal(walk(updated).find(n=>n.tagName==='VIDEO'),video);assert.equal(walk(updated).find(n=>n.tagName==='IMG'),image);assert.equal(video.currentTime,27);assert.equal(reads,2);assert.equal(created,2);
+ const updated=root.children[0];assert.notEqual(updated,a);assert.equal(root.children[1],b);assert.equal(walk(updated).find(n=>n.tagName==='VIDEO'),video);assert.equal(walk(updated).find(n=>n.tagName==='IMG'),image);assert.equal(video.currentTime,27);assert.equal(reads,3);assert.equal(created,2);
  // 같은 데이터로 다시 갱신해도 카드/첨부 파일을 다시 만들지 않음.
- handlers.storage({key:'fakebookPosts'});await flush();assert.equal(root.children[0],updated);assert.equal(reads,2);
+ handlers.storage({key:'fakebookPosts'});await flush();assert.equal(root.children[0],updated);assert.equal(reads,3);
  context.location.hash='#saved';handlers.hashchange();assert.equal(root.children.length,1);assert.equal(root.children[0],updated);
  icons('bookmark',updated)[0].click();assert.equal(root.children[0].textContent,'저장한 게시물이 없습니다.');assert.equal(revoked.length,2);assert.equal(root.resetCount,resets);
  const legacy={id:'negative-parent',authorId:'demo-1',author:'가상 친구',text:'이전 부정적 댓글',negative:true,hiddenBy:['alice'],likedBy:[]};
