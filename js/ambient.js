@@ -901,6 +901,34 @@
     }
 ];
     const OWN_COMMENT_PAIRS = [...OWN_PAIRS.flatMap(pair=>[pair,...OWN_EXTRA_PAIRS[pair.id.split(':')[1]].map(([negative,defense],i)=>({id:`${pair.id}:${i+2}`,negative,defense}))]),...OWN_GENERAL_PAIRS];
+    const VIDEO_COMMENTS = {
+        general: ['이런 기록은 영상으로 남겨두면 나중에 다시 보기 좋더라.', '영상으로도 남겨뒀네. 이거 찍게 된 계기가 있었어?', '피드에 영상 올라오면 가끔 이렇게 잠깐 멈춰보게 돼.', '사진이랑은 또 다른 느낌이라 영상 기록도 좋아.', '영상으로 남긴 장면에는 찍을 때의 기억도 같이 남는 것 같아.'],
+        running: ['러닝을 영상으로 남겨두면 나중에 다시 보기 좋겠다 🏃', '달리기 영상은 시작할 때랑 끝났을 때 기분 차이도 궁금해지더라.', '러닝하면서 영상도 남겼네. 평소에도 달리기 기록을 찍어둬?'],
+        cooking: ['요리 영상이라니, 만드는 과정도 찍었어? 레시피 궁금하다.', '직접 만든 요리는 영상으로 남겨두면 다음에 다시 만들 때도 좋겠어.', '다음에 요리할 때 재료 넣는 순서도 영상으로 보여주면 따라 해보고 싶어!'],
+        travel: ['여행은 영상으로 남겨두면 나중에 그날 생각이 더 생생하게 나더라.', '여행 영상에 담고 싶었던 순간이 따로 있었어?', '여행 다녀온 다음에 영상 돌려보는 재미가 있지. 또 가고 싶은 곳이었어?'],
+        study: ['공부한 날을 영상으로 남겨두는 것도 색다른 기록이네.', '과정도 영상에 담았으면 나중에 내가 어떻게 했는지 돌아보기 좋겠다.', '공부 기록 영상은 쌓아두면 예전의 나를 다시 보는 것 같더라.'],
+        reading: ['책 읽고 남은 감상을 영상으로 기록해도 나중에 꺼내보기 좋겠다.', '독서 기록을 영상으로도 남기는구나. 책에서 가장 기억에 남은 부분은 뭐야?', '이 책 읽고 든 생각도 다음 영상에 나눠주면 재밌겠다.'],
+        film: ['영화 본 날을 영상으로 기록하니 그날 감상이 더 오래 남겠다.', '영화 이야기랑 영상 같이 올라오니까 어떤 장면이 가장 기억에 남았는지 궁금해.', '다음엔 영화 보고 든 생각도 영상으로 이야기해줘. 같은 영화라도 감상이 다르더라.'],
+        tidying: ['정리 기록은 영상으로 두면 공간이 어떻게 달라졌는지 돌아보기 좋겠어.', '정리 전후도 영상에 담았어? 비교해서 보는 재미가 있더라.', '방 정리 영상은 나중에 어디에 뭘 뒀는지 기억할 때도 도움 되겠다.'],
+        code: ['코드가 다시 돌아간 날을 영상으로 남겼네. 나중에 문제 해결 과정을 돌아보기 좋겠다.', '문제 재현부터 해결까지도 영상에 담았어? 어디서 막혔는지 궁금해.', '이런 개발 기록은 다음에 비슷한 문제를 만났을 때 다시 볼 만하겠다.'],
+        pets: ['반려동물 일상은 사진뿐 아니라 영상으로도 남겨두는 게 좋더라.', '반려동물 영상은 찍으려 하면 카메라를 의식하기도 하던데, 찍을 때 어땠어?', '반려동물의 평소 모습도 다음에 영상으로 또 올려줘.'],
+        music: ['연주를 영상으로 남기면 다음에 들어보면서 연습한 부분을 돌아보기 좋겠다.', '연주 영상은 촬영할 때도 평소처럼 연주할 수 있어? 나는 카메라 켜면 떨리더라.', '다음에 연습하는 곡도 영상으로 들려주면 좋겠다.'],
+        games: ['게임은 플레이할 때의 순간을 영상으로 남겨두면 다시 보는 재미가 있지.', '게임 영상 찍을 때 기억에 남는 장면이 있었어?', '플레이 영상 모아두면 나중에 예전에 어떻게 했는지 비교하기 좋더라.']
+    };
+    const VIDEO_PAIRS = new Map([
+        ['general', '굳이 영상으로 올릴 필요가 있었나 싶네.', '영상으로 남겨두는 건 올린 사람의 선택이지. 굳이 깎아내릴 필요는 없어.', '영상으로 기록하고 싶은 순간은 사람마다 달라.'],
+        ['running', '러닝은 기록만 적어도 되는데 영상까지 올릴 필요가 있나.', '달린 시간을 영상으로 기록할 수도 있지. 숫자만 남겨야 하는 건 아니잖아.', '달리기의 기억을 남기는 방식은 각자 다를 수 있어.'],
+        ['cooking', '집에서 만든 요리까지 영상으로 올릴 정도인가.', '직접 만든 한 끼를 영상으로 남기는 것도 재미지. 대단한 요리여야만 올릴 수 있는 건 아니잖아.', '평범한 집밥도 누군가에겐 반가운 영상일 수 있어.'],
+        ['travel', '여행 기록은 사진만 올려도 충분하지 않나.', '같은 여행이라도 영상으로 남기고 싶은 순간이 있을 수 있지.', '여행의 추억을 어떤 형식으로 남길지는 각자 정하면 돼.'],
+        ['study', '공부한 일까지 영상으로 남길 필요는 모르겠네.', '공부한 날을 다시 돌아보려고 영상으로 기록할 수도 있잖아.', '누군가는 공부 기록 자체에서 동기를 얻기도 해.'],
+        ['reading', '책 읽은 소감은 글이면 되지, 영상까지 필요한가.', '읽은 뒤의 기분을 영상으로 남기는 것도 자기만의 독서 기록이지.', '독서 감상을 나누는 방법은 다양하잖아.'],
+        ['film', '영화 감상을 꼭 영상으로 남겨야 하나.', '영화 보고 든 생각을 영상으로 남기고 싶었던 거겠지. 형식은 취향이잖아.', '같은 영화를 보고도 감상을 다르게 표현할 수 있어.'],
+        ['tidying', '방 정리 정도를 굳이 영상으로까지 올리네.', '공간을 정리한 과정을 기록하는 게 즐거울 수 있지.', '작은 변화도 본인이 남기고 싶으면 영상으로 기록할 수 있어.'],
+        ['code', '코드 고친 일까지 영상으로 남겨야 하나.', '해결한 작업을 개발 기록 영상으로 남기면 다음에 참고할 수 있잖아.', '막혔던 걸 해결한 순간은 영상으로 기억하고 싶을 수도 있어.'],
+        ['pets', '반려동물의 평범한 일상까지 영상으로 올릴 필요가 있나.', '같이 지낸 평범한 순간도 반려인한테는 소중한 기억이잖아.', '반려동물의 일상은 특별한 일이 없어도 남겨두고 싶을 수 있어.'],
+        ['music', '연습 중인 연주까지 굳이 영상으로 올리네.', '연주가 조금씩 달라지는 걸 기록하려고 올릴 수도 있잖아.', '완성된 연주뿐 아니라 연습 과정도 남길 만해.'],
+        ['games', '게임 플레이까지 굳이 영상으로 올릴 필요가 있나.', '게임하다 기억에 남은 순간을 영상으로 나누는 건 괜찮잖아.', '같은 게임을 하는 사람이라면 플레이 기록이 반가울 수도 있어.']
+    ].map(([topic, negative, defense, secondaryDefense]) => [topic, {id: 'video:' + topic, negative, defense, secondaryDefense}]));
     const NEGATIVE_COMMENTS = [...TEMPLATE_PAIRS,...OWN_COMMENT_PAIRS].map(pair=>pair.negative);
     const DEFENSE_COMMENTS = [...TEMPLATE_PAIRS,...OWN_COMMENT_PAIRS].map(pair=>pair.defense);
     const SECONDARY_DEFENSES = [
@@ -1007,16 +1035,40 @@
             const matches = OWN_PAIRS.filter(pair=>pair.patterns.every(pattern=>pattern.test(text)));
             return matches.length === 1 ? matches[0] : null;
         }
-        function conversationOptions(post, fallback=false) {
+        function textConversationOptions(post, fallback=false) {
             const pair=conversationPair(post);
             if (!pair) return fallback ? OWN_GENERAL_PAIRS : [];
             if (pair.id.startsWith('template:')) return [pair];
             return OWN_COMMENT_PAIRS.filter(option=>option.id===pair.id || option.id.startsWith(pair.id+':'));
         }
+        function videoTopic(post) {
+            const text = normalizeContext(post.text);
+            const pair = conversationPair(post);
+            if (/[?？"“”]|아니|않|못|계획|예정|실패|아프|부상|사고|사망/.test(text)) return 'general';
+            const matches = [
+                ['running', /^(오늘 *)?(첫 *)?(러닝|조깅|달리기)( *영상)?[.! ]*$/],
+                ['pets', /^(우리 집 |우리집 )?(강아지|고양이|반려동물)( 일상| 영상| 산책 영상)?[.! ]*$/],
+                ['music', /연주 영상|연주했|기타 연습 영상|피아노 연습 영상/],
+                ['games', /게임 플레이|플레이 영상|게임 영상/]
+            ].filter(([, pattern]) => pattern.test(text));
+            // 두 주제를 한꺼번에 추정하지 않습니다.
+            if (OWN_PAIRS.filter(option => option.patterns.every(pattern => pattern.test(text))).length > 1) return 'general';
+            const topics = new Set(matches.map(([topic]) => topic));
+            if (pair?.id.startsWith('topic:')) topics.add(pair.id.split(':')[1]);
+            return topics.size === 1 ? topics.values().next().value : 'general';
+        }
+        const isVideoPost = post => !post.demo && post.hasVideo === true && Boolean(post.media?.length);
+        function conversationOptions(post, fallback=false) {
+            if (isVideoPost(post)) return [VIDEO_PAIRS.get(videoTopic(post))];
+            return textConversationOptions(post, fallback);
+        }
         function resolveCommentPair(post, comment) {
-            return conversationOptions(post,true).find(pair=>pair.id===comment.negativePairId && pair.negative===comment.text) || null;
+            const candidates = conversationOptions(post,true);
+            if (isVideoPost(post)) candidates.push(...textConversationOptions(post,true));
+            return candidates.find(pair=>pair.id===comment.negativePairId && pair.negative===comment.text) || null;
         }
         function positiveCandidates(post) {
+            if (isVideoPost(post)) return VIDEO_COMMENTS[videoTopic(post)];
             const pair=conversationPair(post), topic=pair?.id.startsWith('topic:') ? pair.id.split(':')[1] : null;
             return [...POSITIVE_COMMENTS.general,...(post.media?.length?POSITIVE_COMMENTS.media:[]),...(topic?POSITIVE_COMMENTS[topic]||[]:[])];
         }
@@ -1156,7 +1208,7 @@
                 const defenses=(negative.replies||[]).filter(reply=>reply.defense);
                 const pair=resolveCommentPair(post,negative);
                 const primary=pair ? pair.defense : ownFallback.defense;
-                negative.defensePlan={accountId:id,guaranteed:true,dueAt:time+int(1,3)*MINUTE,target: defenses.length ? Math.min(2,defenses.length) : int(1,2),primaryDefense:primary,secondaryDefense:pick(SECONDARY_DEFENSES),done:defenses.length>0};
+                negative.defensePlan={accountId:id,guaranteed:true,dueAt:time+int(1,3)*MINUTE,target: defenses.length ? Math.min(2,defenses.length) : int(1,2),primaryDefense:primary,secondaryDefense:pair?.secondaryDefense || pick(SECONDARY_DEFENSES),done:defenses.length>0};
                 job.started=true; job.commentId=negative.id; job.completed=negative.defensePlan.done;
             }
             return original!==JSON.stringify(posts) && savePosts(posts);
@@ -1177,7 +1229,9 @@
                     for (let i=0;i<needed && budget && candidates.length;i++) {
                         const person=candidates.shift(), ordinal=existing.length+i;
                         const sameContext=normalizeContext(post.text)===comment.negativeContextText;
-                        const text=ordinal===0 ? (sameContext?plan.primaryDefense:ownFallback.defense) : (plan.secondaryDefense || additionalDefense);
+                        const videoContextChanged = !sameContext && comment.negativePairId?.startsWith('video:');
+                        const secondary = videoContextChanged ? additionalDefense : (plan.secondaryDefense || additionalDefense);
+                        const text=ordinal===0 ? (sameContext?plan.primaryDefense:ownFallback.defense) : secondary;
                         comment.replies.push({id:`own-defense:${comment.id}:${ordinal}`,authorId:person.id,author:person.name,text,likedBy:[],simulated:true,defense:true,createdAt:new Date(time).toISOString()}); budget--;
                     }
                     plan.done=(comment.replies||[]).filter(reply=>reply.defense).length>=Math.min(2,plan.target||1);
@@ -1313,6 +1367,7 @@
     if (typeof module!=='undefined' && module.exports) module.exports=api;
     else scope.FakebookAmbient=api;
 })(typeof window!=='undefined'?window:globalThis);
+
 
 
 

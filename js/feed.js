@@ -83,7 +83,7 @@
     }
     // 좋아요·북마크·예약 시각만 바뀌면 기존 카드/입력창/미디어를 유지합니다.
     const contentSignature = post => JSON.stringify(post, (key, value) =>
-        ['likedBy', 'savedBy', 'legacyLikes', 'likes', 'ambient', 'ownConversation', 'defensePlan', 'commentLikePlan'].includes(key) ? undefined : value);
+        ['likedBy', 'savedBy', 'legacyLikes', 'likes', 'ambient', 'ownConversation', 'defensePlan', 'commentLikePlan', 'hasVideo'].includes(key) ? undefined : value);
     const input = document.querySelector('#postMedia');
     function clearPreview() {
         previewCarousel?.dispose(); previewCarousel = null;
@@ -108,6 +108,15 @@
             image.addEventListener('error', () => reject(new Error('첨부 사진을 찾을 수 없습니다.')), {once: true});
             image.src = src;
         });
+    }
+    function recognizeLegacyVideo(postId, mediaId) {
+        const posts = read('fakebookPosts', []);
+        if (!Array.isArray(posts)) return;
+        const post = posts.find(item => item.id === postId);
+        if (!post || post.demo || post.hasVideo || !post.media?.some(item => item.id === mediaId)) return;
+        post.hasVideo = true;
+        // Older attachments acquire the flag when their stored file is opened.
+        try { localStorage.setItem('fakebookPosts', JSON.stringify(posts)); } catch { /* Playback still works. */ }
     }
     function preview() {
         clearPreview(); if (!selected.length) return;
@@ -386,10 +395,12 @@
             if (!keepMedia && mediaCount) {
                 view.carousel=window.FakebookCarousel.create({count:mediaCount,load:async index=> {
                     if (sampleImages.length) return loadSampleImage(sampleImages[index]);
-                    const file=await getFile(post.media[index].id);
+                    const mediaId = post.media[index].id;
+                    const file = await getFile(mediaId);
                     if (renderedPosts.get(post.id)?.gallery !== gallery) return null;
                     const type = file && attachmentType(file);
                     if (!type) throw new Error('첨부 파일을 찾을 수 없습니다.');
+                    if (!post.demo && !post.hasVideo && type.startsWith('video/')) recognizeLegacyVideo(post.id, mediaId);
                     return mediaElement(file, type, view.urls);
                 }});
                 gallery.append(view.carousel.element);
@@ -416,7 +427,8 @@
             if (attachments.length) await filesTransaction('readwrite', store => attachments.forEach(item => store.put(item.file, item.id)));
             if (current()?.id !== actor.id) throw new Error('계정이 변경되었습니다. 다시 로그인해주세요.');
             const posts = getPosts();
-            posts.push({ id: uid(), authorId: actor.id, author: actor.name, text, likedBy: [], legacyLikes: 0, savedBy: [], comments: [], media: attachments.map(item => ({id:item.id})), createdAt: new Date().toISOString() });
+            const hasVideo = attachments.some(({file}) => attachmentType(file)?.startsWith('video/'));
+            posts.push({ id: uid(), authorId: actor.id, author: actor.name, text, likedBy: [], legacyLikes: 0, savedBy: [], comments: [], media: attachments.map(item => ({id:item.id})), hasVideo, createdAt: new Date().toISOString() });
             if (!save(posts)) throw new Error('게시물을 저장하지 못했습니다. 저장 공간을 확인해주세요.');
             field.value = ''; input.value = ''; selected = []; clearPreview(); message('게시물이 등록되었습니다.'); render();
         } catch (error) {
@@ -432,6 +444,7 @@
     window.addEventListener('pagehide', event => { if (!event.persisted) { previewCarousel?.dispose(); previewUrls.forEach(URL.revokeObjectURL); releaseViews(); } });
     render();
 })();
+
 
 
 
