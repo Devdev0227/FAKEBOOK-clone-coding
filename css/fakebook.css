@@ -28,9 +28,7 @@ button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
    ========================================= */
 
 .auth-html,
-.auth-html body,
-.app-html,
-.app-html body {
+.auth-html body {
     overflow: auto;
     height: auto;
 }
@@ -199,6 +197,12 @@ button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
    메인 페이지
    ========================================= */
 
+.app-html {
+    --app-navbar-height: 68px;
+    --app-tabs-height: 0px;
+    scroll-padding-top: calc(var(--app-navbar-height) + var(--app-tabs-height) + 8px);
+}
+
 .app-page {
     min-height: 100vh;
     background: #f0f2f5;
@@ -210,7 +214,7 @@ button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
     position: sticky;
     top: 0;
     z-index: 10;
-    height: 68px;
+    height: var(--app-navbar-height);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -288,6 +292,7 @@ button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
 
 .app-menu {
     display: flex;
+    flex-shrink: 0;
     flex-direction: column;
     border-top: 1px solid #eee;
 }
@@ -433,7 +438,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
 .field-group, .form-row, .app-sidebar, .app-feed, #localPosts, .feed-post { min-width: 0; }
 .app-layout { max-width: 1120px; align-items: start; }
 .app-profile-card strong, .feed-post-header strong { overflow-wrap: anywhere; }
-.app-sidebar { position: sticky; top: 88px; }
+.app-sidebar {
+    position: sticky;
+    top: calc(var(--app-navbar-height) + 20px);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--app-navbar-height) - 40px);
+    max-height: calc(100dvh - var(--app-navbar-height) - 40px);
+}
+.app-sidebar .app-profile-card { overflow-y: auto; }
 .app-feed { width: 100%; }
 .feed-post-header { flex-wrap: wrap; gap: 8px 12px; }
 .feed-post-header strong { min-width: 0; }
@@ -450,12 +463,22 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
 .attachment-picker:has(input:disabled) { opacity: .6; }
 .attachment-hint { font-size: 12px; color: #65676b; margin-top: 8px; line-height: 1.5; }
 @media (max-width: 900px) {
-    .app-sidebar { position: static; }
+    .app-html { --app-tabs-height: 55px; }
+    .app-layout { padding-top: var(--app-tabs-height); }
+    .app-sidebar { position: static; max-height: none; }
     .app-profile-card { flex-direction: row; padding: 12px 16px; text-align: left; flex-wrap: wrap; }
     .app-profile-card img { width: 36px; height: 36px; }
     .app-profile-card span { display: none; }
-    .app-menu { flex-direction: row; }
-    .app-menu a { flex: 1; text-align: center; min-width: 0; padding: 13px 8px; }
+    .app-menu {
+        position: fixed;
+        inset: var(--app-navbar-height) 0 auto;
+        z-index: 9;
+        height: var(--app-tabs-height);
+        flex-direction: row;
+        background: #fff;
+        border-bottom: 1px solid #dddfe2;
+    }
+    .app-menu a { flex: 1; text-align: center; min-width: 0; padding: 12px 8px; }
 }
 @media (max-width: 760px) {
     .login-layout { grid-template-columns: minmax(0, 1fr); width: min(480px, calc(100% - 32px)); gap: 24px; align-content: start; }
@@ -468,7 +491,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
     .login-header { padding: 12px 16px; min-height: 64px; }
     .brand img { width: 36px; height: 36px; }
     .login-layout { min-height: calc(100svh - 64px); padding: 24px 0; }
-    .app-navbar { height: 64px; padding: 0 12px; gap: 8px; }
+    .app-html { --app-navbar-height: 64px; }
+    .app-navbar { padding: 0 12px; gap: 8px; }
     .app-brand { font-size: 20px; gap: 4px; }
     .app-brand img { width: 34px; height: 34px; }
     .app-logout { padding: 8px 10px; flex-shrink: 0; }
@@ -678,5 +702,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
     .media-carousel-previous { left: 6px; }
     .media-carousel-next { right: 6px; }
 }
+
 
 
