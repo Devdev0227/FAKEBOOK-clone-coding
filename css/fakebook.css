@@ -402,6 +402,7 @@ button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
 /* 게시물 / 댓글 상호작용 */
 [hidden] { display: none !important; }
 #localPosts { display: grid; gap: 16px; }
+#homeFeedPager { text-align: center; padding: 8px 0 20px; color: #65676b; }
 #feedTitle { font-size: 20px; }
 .app-menu a[aria-current="page"] { background: #e7f3ff; color: #166fe5; font-weight: bold; }
 .media-label { display: block; margin: 12px 0 8px; font-size: 14px; }
@@ -767,3 +768,4 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
 @media (prefers-reduced-motion: reduce) {
     .chat-typing-dot { animation: none; }
 }
+

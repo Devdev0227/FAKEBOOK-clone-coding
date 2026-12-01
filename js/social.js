@@ -211,16 +211,18 @@
         window.dispatchEvent(new Event('fakebook:social-render'));
     }
     let selectedHomeIds = null;
-    function homePostIds(posts) {
-        activity.ensureHomeNegative(posts, actor()?.id);
-        selectedHomeIds = activity.selectHomePosts(posts, 10, selectedHomeIds);
-        // 새로 작성한 실제 글과도 같은 내용이 겹치지 않게 합니다.
-        const seen = new Set(posts.filter(p=>!p.demo).map(p=>String(p.text || '').trim().replace(/\s+/g,' ')));
-        return selectedHomeIds.filter(id=> {
-            const post = posts.find(p=>p.id===id); if (!post) return false;
-            const key = String(post.text || '').trim().replace(/\s+/g,' ');
-            if (seen.has(key)) return false; seen.add(key); return true;
-        });
+    let homeActorId = null;
+    function homePostIds(posts, limit = 10) {
+        const id = actor()?.id;
+        if (homeActorId !== id) { homeActorId = id; selectedHomeIds = null; }
+        if (!selectedHomeIds?.length) {
+            activity.ensureHomeNegative(posts, id);
+            const byId = new Map(posts.map(post => [post.id, post]));
+            selectedHomeIds = activity.selectHomePosts(posts, 10)
+                .sort((a,b) => new Date(byId.get(b).createdAt) - new Date(byId.get(a).createdAt));
+        }
+        selectedHomeIds = activity.extendHomePosts(posts, selectedHomeIds, limit);
+        return selectedHomeIds.slice(0, limit);
     }
     window.FakebookSocial = {profile, author, isFeed, profileId, homePostIds, notify: text => { if (!isFeed()) notice.textContent = text; }};
     window.addEventListener('hashchange', render);
@@ -248,6 +250,7 @@
     window.addEventListener('pagehide', () => { if (timer !== undefined) window.clearInterval(timer); });
     render();
 })();
+
 
 
 
