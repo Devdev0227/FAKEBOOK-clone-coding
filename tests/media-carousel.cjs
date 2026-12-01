@@ -33,7 +33,8 @@ const find=(root,cls)=>walk(root).find(n=>n.className===cls),points=root=>walk(r
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/feed.js'),'utf8'),context);
  const file=(size=100*1024*1024,type='image/png')=>({name:'sample',type,size});const choose=list=>{nodes.postMedia.files=list;nodes.postMedia.events.change()};
  choose(Array.from({length:11},()=>file()));assert(nodes.feedMessage.textContent.includes('10개'));assert.equal(nodes.mediaPreview.children.length,0);
- choose([file(100*1024*1024+1)]);assert.equal(nodes.mediaPreview.children.length,0);choose([file(1,'text/plain')]);assert.equal(nodes.mediaPreview.children.length,0);
+ choose([file(100*1024*1024+1)]);assert.match(nodes.feedMessage.textContent,/한 개당 100MB/);assert.equal(nodes.mediaPreview.children.length,0);
+ choose([file(1,'text/plain')]);assert.match(nodes.feedMessage.textContent,/지원하지 않는 파일 형식/);assert.equal(nodes.mediaPreview.children.length,0);
  choose(Array.from({length:10},(_,i)=>file(100*1024*1024,i===1?'video/mp4':'image/png')));await flush();assert.equal(points(nodes.mediaPreview).length,10);assert.equal(serial,1);points(nodes.mediaPreview)[9].click();await flush();assert.equal(serial,2);assert.equal(points(nodes.mediaPreview)[9].attrs['aria-pressed'],'true');
  walk(nodes.mediaPreview).find(n=>n.textContent==='현재 첨부 취소').click();await flush();assert.equal(points(nodes.mediaPreview).length,9);assert(revoked.includes('blob:1')&&revoked.includes('blob:2'));
  choose(Array.from({length:10},(_,i)=>file(100*1024*1024,i===1?'video/mp4':'image/png')));await flush();nodes.postText.value='사진 10개';await nodes.postButton.click();await flush();
@@ -41,6 +42,22 @@ const find=(root,cls)=>walk(root).find(n=>n.className===cls),points=root=>walk(r
  const article=nodes.localPosts.children[0],dots=points(article);dots[1].click();await flush();const playing=walk(article).find(n=>n.tagName==='VIDEO');playing.paused=false;playing.currentTime=14;dots[2].click();await flush();assert(playing.paused);assert.equal(reads,3);
  const activeDot=dots[2];find(article,'icon-button heart-button').click();assert.equal(nodes.localPosts.children[0],article);assert.equal(points(article)[2],activeDot);assert.equal(activeDot.attrs['aria-pressed'],'true');assert.equal(reads,3);
  const form=article.children.find(n=>n.className==='feed-comments');form.children[0].value='댓글';form.events.submit({preventDefault(){}});await flush();const updated=nodes.localPosts.children[0];assert.equal(points(updated)[2],activeDot);assert.equal(activeDot.attrs['aria-pressed'],'true');assert.equal(reads,3);
+ // 일반 파일로 전달된 MP4가 미리보기와 저장 후 조회에서 모두 영상으로 처리되는지 확인합니다.
+ const normalizedTypes=[];
+ const genericVideo={name:'phone.MP4',type:'application/octet-stream',size:32,slice(start,end,type){
+     assert.equal(start,0);assert.equal(end,32);normalizedTypes.push(type);return {type};
+ }};
+ choose([genericVideo]);await flush();assert(nodes.mediaPreview.querySelector('video'));
+ assert.equal(nodes.feedMessage.textContent,'');
+ await nodes.postButton.click();await flush();
+ const postedVideo=walk(nodes.localPosts).find(node=>node.tagName==='VIDEO'&&node.attrs['aria-label']==='phone.MP4');assert(postedVideo);
+ assert.deepEqual(normalizedTypes,['video/mp4','video/mp4']);
+ postedVideo.events.error();
+ assert(walk(nodes.localPosts).some(node=>node.textContent?.includes('이 동영상을 재생할 수 없습니다')));
+ choose([genericVideo]);await flush();
+ choose([{name:'phone.mov',type:'video/quicktime',size:32}]);assert.match(nodes.feedMessage.textContent,/MOV는 MP4/);
+ assert.equal(nodes.mediaPreview.children.length,0);
  const html=fs.readFileSync(path.join(__dirname,'../main.html'),'utf8');assert(html.includes('최대 10개 · 파일당 100MB'));assert(html.indexOf('js/media-carousel.js')<html.indexOf('js/feed.js'));
  console.log('PASS: 10 files at exactly 100MiB, reject 11/oversize/MIME, preview dots/removal/URL cleanup, persisted attachments, lazy read, arrows/dots/keys/bounds, hidden video pause/loading race, errors/single item/dispose and slide position after likes/comments');
 })().catch(e=>{console.error(e);process.exitCode=1});
+

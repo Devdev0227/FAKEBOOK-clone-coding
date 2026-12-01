@@ -58,6 +58,14 @@
         });
     }
     const allowed = new Set(['image/jpeg','image/png','image/gif','image/webp','video/mp4','video/webm','video/ogg']);
+    function attachmentType(file) {
+        const type = file.type.toLowerCase();
+        if (allowed.has(type)) return type;
+        if ((!type || type === 'application/octet-stream' || type === 'application/mp4') && /\.mp4$/i.test(file.name)) {
+            return 'video/mp4';
+        }
+        return null;
+    }
     const MAX_MEDIA_COUNT = 10, MAX_MEDIA_BYTES = 100 * 1024 * 1024;
     let selected = [], previewUrls = [], previewCarousel = null;
     const renderedPosts = new Map();
@@ -82,11 +90,14 @@
         previewUrls.forEach(URL.revokeObjectURL); previewUrls = [];
         document.querySelector('#mediaPreview').replaceChildren();
     }
-    function mediaElement(file, url) {
-        const element = document.createElement(file.type.startsWith('video/') ? 'video' : 'img');
-        element.src = url;
+    function mediaElement(file, type, urls) {
+        const element = document.createElement(type.startsWith('video/') ? 'video' : 'img');
+        const blob = file.type === type ? file : file.slice(0, file.size, type);
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
         if (element.tagName === 'VIDEO') { element.controls = true; element.preload = 'metadata'; element.setAttribute('aria-label', file.name || '첨부 동영상'); }
         else { element.alt = file.name || '첨부 사진'; element.loading = 'lazy'; }
+        element.src = url;
         return element;
     }
     function loadSampleImage({src, alt}) {
@@ -102,17 +113,24 @@
         clearPreview(); if (!selected.length) return;
         const files=[...selected], name=textElement('p', files[0].name); name.className='attachment-hint';
         previewCarousel=window.FakebookCarousel.create({count:files.length,label:'첨부 미리보기',onChange:index=>{name.textContent=files[index].name;},load:index=> {
-            const file=files[index], url=URL.createObjectURL(file); previewUrls.push(url); return mediaElement(file,url);
+            const file = files[index];
+            return mediaElement(file, attachmentType(file), previewUrls);
         }});
         const remove=button('현재 첨부 취소',()=> { selected.splice(previewCarousel.currentIndex,1); input.value=''; preview(); });
         document.querySelector('#mediaPreview').append(previewCarousel.element,name,remove);
     }
     input.addEventListener('change', () => {
         const files = [...input.files];
-        if (files.length > MAX_MEDIA_COUNT || files.some(file => !allowed.has(file.type) || file.size > MAX_MEDIA_BYTES)) {
-            message('지원하는 사진·영상 파일을 최대 10개, 각 100MB 이하로 선택해주세요.'); input.value = ''; return;
+        let error = '';
+        if (files.length > MAX_MEDIA_COUNT) error = '첨부 파일은 최대 10개까지 선택할 수 있습니다.';
+        else if (files.some(file => file.size > MAX_MEDIA_BYTES)) error = '첨부 파일은 한 개당 100MB 이하여야 합니다.';
+        else if (files.some(file => !attachmentType(file))) {
+            error = '지원하지 않는 파일 형식입니다. 동영상은 MP4, WebM, Ogg를 사용해주세요. MOV는 MP4(H.264)로 변환해주세요.';
         }
-        selected = files; message(''); preview();
+        selected = error ? [] : files;
+        if (error) input.value = '';
+        message(error);
+        preview();
     });
     function button(text, action, pressed) {
         const element = document.createElement('button'); element.type = 'button'; element.textContent = text;
@@ -370,8 +388,9 @@
                     if (sampleImages.length) return loadSampleImage(sampleImages[index]);
                     const file=await getFile(post.media[index].id);
                     if (renderedPosts.get(post.id)?.gallery !== gallery) return null;
-                    if (!file || !allowed.has(file.type)) throw new Error('첨부 파일을 찾을 수 없습니다.');
-                    const url=URL.createObjectURL(file); view.urls.push(url); return mediaElement(file,url);
+                    const type = file && attachmentType(file);
+                    if (!type) throw new Error('첨부 파일을 찾을 수 없습니다.');
+                    return mediaElement(file, type, view.urls);
                 }});
                 gallery.append(view.carousel.element);
             }
@@ -413,6 +432,7 @@
     window.addEventListener('pagehide', event => { if (!event.persisted) { previewCarousel?.dispose(); previewUrls.forEach(URL.revokeObjectURL); releaseViews(); } });
     render();
 })();
+
 
 
 
