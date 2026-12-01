@@ -5,8 +5,11 @@
     const topics = ['food', 'exercise', 'music', 'movie', 'games', 'travel'];
     const switchTopic = 'switch-topic';
     const resumeTopic = 'resume-topic';
-    const idleMs = 5 * 60 * 1000;
+    const nudgeMs = 3 * 60 * 1000;
+    const endMs = 5 * 60 * 1000;
     const nudges = ['뭐해?', '다시 이야기해볼까?'];
+    const goodbye = '나중에 다시 이야기하자! 👋';
+    const pageId = window.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
     // 저장된 대화를 이어갈 수 있도록 선택지 ID는 문구를 다듬어도 유지합니다.
     // 각 항목은 보낼 메시지, 친구의 답장, 그 답장 뒤에 제시할 선택지입니다.
     const dialogue = {
@@ -48,7 +51,7 @@
     };
 
     function nextChoices(turns) {
-        if (!turns.length) return greetings;
+        if (!turns.length || turns.at(-1)?.ended) return greetings;
         const id = turns.at(-1)?.choiceId;
         if (!Object.hasOwn(dialogue, id)) return topics;
         const followUps = dialogue[id][2] || [];
@@ -114,9 +117,14 @@
             const status = el('p', '', 'chat-status');
             status.setAttribute('role', 'status');
             const typing = el('p', '', 'chat-typing');
-            typing.setAttribute('role', 'status');
-            typing.hidden = true;
-            panel.append(log, typing, choiceTitle, choices, status);
+            typing.className = 'chat-bubble chat-bubble-friend chat-typing';
+            typing.append(el('span', friend.name + '님이 입력 중', 'chat-sr-only'));
+            for (let i = 0; i < 3; i++) {
+                const dot = el('span', '.', 'chat-typing-dot');
+                dot.setAttribute('aria-hidden', 'true');
+                typing.append(dot);
+            }
+            panel.append(log, choiceTitle, choices, status);
 
             const key = 'fakebookChat:' + encodeURIComponent(accountId) + ':' + encodeURIComponent(friend.id);
             const bubble = (sender, text) => {
@@ -125,13 +133,14 @@
                 return node;
             };
             let timer;
-            let idleTurn;
-            let idleDueAt;
+            const openedAt = Date.now();
+            let firstRefresh = true;
             let shown = [];
             const active = () => getAccountId() === accountId && location.hash === hash &&
                 getFriends().some(person => person.id === friend.id);
-            const pending = (turn, now = Date.now()) => turn?.replyDueAt > now;
-            const nudged = turn => Boolean(turn?.idleNudge && !turn.idleResumed);
+            const pending = (turn, now = Date.now()) => !turn?.ended && turn?.replyDueAt > now;
+            const nudged = turn => Boolean(turn?.idleNudge && !turn.idleResumed && !turn.ended);
+            const idleStart = turn => Math.max(turn.replyDueAt || openedAt, turn.idleResumedAt || 0);
 
             function stopTimer() {
                 clearTimeout(timer);
@@ -169,16 +178,18 @@
                 }
             }
 
-            function renderLog(turns, now) {
+            function renderLog(turns, now, waiting) {
                 const lines = [];
                 for (const turn of turns) {
                     if (typeof turn?.message !== 'string' || typeof turn?.reply !== 'string') continue;
                     lines.push(['user', turn.message]);
-                    if (!pending(turn, now)) {
+                    if (!pending(turn, now) && !turn.replyCancelled) {
                         lines.push(['friend', turn.reply]);
                         if (typeof turn.idleNudge === 'string') lines.push(['friend', turn.idleNudge]);
                     }
+                    if (turn.ended) lines.push(['friend', goodbye]);
                 }
+                typing.remove();
                 if (shown.length > lines.length || shown.some(([sender, text], i) =>
                     lines[i][0] !== sender || lines[i][1] !== text)) {
                     log.replaceChildren();
@@ -186,6 +197,7 @@
                 }
                 for (const [sender, text] of lines.slice(shown.length)) log.append(bubble(sender, text));
                 shown = lines;
+                if (waiting) log.append(typing);
                 log.scrollTop = log.scrollHeight;
             }
 
@@ -194,34 +206,28 @@
                 if (!active()) return;
                 const now = Date.now();
                 const turns = messages(key);
-                const last = turns.at(-1);
+                let last = turns.at(-1);
+                const reconnecting = firstRefresh && last && last.pageId !== pageId;
+                if (typeof last?.reply === 'string' && !last.ended) {
+                    if (reconnecting || (!pending(last, now) && now >= idleStart(last) + endMs)) {
+                        const ended = {...last, ended: true, replyCancelled: pending(last, now)};
+                        if (saveTurns([...turns.slice(0, -1), ended])) turns[turns.length - 1] = last = ended;
+                    } else if (pending(last, now)) {
+                        timer = setTimeout(refresh, last.replyDueAt - now);
+                    } else {
+                        const start = idleStart(last);
+                        if (!last.idleNudge && now >= start + nudgeMs) {
+                            const updated = {...last, idleNudge: nudges[(turns.length - 1) % nudges.length]};
+                            if (saveTurns([...turns.slice(0, -1), updated])) turns[turns.length - 1] = last = updated;
+                        }
+                        // The nudge shares the original deadline with the goodbye.
+                        const deadline = !last.idleNudge && now < start + nudgeMs ? start + nudgeMs : start + endMs;
+                        timer = setTimeout(refresh, deadline - now);
+                    }
+                }
+                if (!reconnecting || last.ended || typeof last.reply !== 'string') firstRefresh = false;
                 const waiting = pending(last, now);
-                if (waiting) {
-                    idleTurn = undefined;
-                    timer = setTimeout(refresh, last.replyDueAt - now);
-                } else if (typeof last?.reply === 'string' && !last.idleNudge) {
-                    // Only count time while this conversation is open and ready for a choice.
-                    const identity = JSON.stringify(last);
-                    if (idleTurn !== identity) {
-                        idleTurn = identity;
-                        idleDueAt = now + idleMs;
-                    }
-                    if (now >= idleDueAt) {
-                        const updated = {...last, idleNudge: nudges[(turns.length - 1) % nudges.length]};
-                        if (saveTurns([...turns.slice(0, -1), updated])) turns[turns.length - 1] = updated;
-                    } else timer = setTimeout(refresh, idleDueAt - now);
-                }
-
-                if (typing.hidden === waiting) {
-                    typing.hidden = !waiting;
-                    typing.replaceChildren();
-                    if (waiting) {
-                        const dots = el('span', '•••', 'chat-typing-dots');
-                        dots.setAttribute('aria-hidden', 'true');
-                        typing.append(document.createTextNode(friend.name + '님이 입력 중… '), dots);
-                    }
-                }
-                renderLog(turns, now);
+                renderLog(turns, now, waiting);
                 renderChoices(turns, waiting);
             }
 
@@ -235,7 +241,12 @@
                 if (!active()) return;
                 const turns = messages(key);
                 const last = turns.at(-1);
-                if (pending(last)) return;
+                const now = Date.now();
+                if (pending(last, now) || (last && !last.ended && typeof last.reply === 'string' &&
+                    (firstRefresh || now >= idleStart(last) + endMs))) {
+                    refresh();
+                    return;
+                }
                 const options = nudged(last) ? [resumeTopic, switchTopic] : nextChoices(turns);
                 if (!options.includes(id)) {
                     refresh();
@@ -243,15 +254,15 @@
                 }
                 let updated;
                 if (id === resumeTopic) {
-                    updated = [...turns.slice(0, -1), {...last, idleResumed: true}];
+                    updated = [...turns.slice(0, -1), {...last, idleResumed: true, idleResumedAt: now}];
                 } else {
                     const [message, reply] = dialogue[id];
-                    const replyDueAt = Date.now() + 5000 + Math.floor(Math.random() * 2001);
-                    updated = [...turns, {choiceId: id, message, reply, replyDueAt}];
+                    const replyDueAt = now + 5000 + Math.floor(Math.random() * 2001);
+                    updated = [...turns, {choiceId: id, message, reply, replyDueAt, pageId}];
                 }
                 if (saveTurns(updated)) {
                     refresh();
-                    (typing.hidden ? choiceTitle : log).focus({preventScroll: true});
+                    (choices.hidden ? log : choiceTitle).focus({preventScroll: true});
                 }
             }
         }

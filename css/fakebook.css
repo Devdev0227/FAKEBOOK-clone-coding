@@ -756,9 +756,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid #166fe5; outline-offs
 }
 
 
-.chat-typing { margin-top: 10px; font-size: 14px; color: #65676b; }
-.chat-typing-dots { display: inline-block; letter-spacing: 3px; animation: chat-typing-pulse 1s ease-in-out infinite alternate; }
-@keyframes chat-typing-pulse { from { opacity: .35; } to { opacity: 1; } }
+.chat-typing { position: relative; color: #41454b; font-weight: 700; }
+.chat-typing-dot { display: inline-block; animation: chat-typing-pulse .9s ease-in-out infinite; }
+.chat-typing-dot:nth-child(3) { animation-delay: .15s; }
+.chat-typing-dot:nth-child(4) { animation-delay: .3s; }
+@keyframes chat-typing-pulse {
+    0%, 60%, 100% { opacity: .5; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-3px); }
+}
 @media (prefers-reduced-motion: reduce) {
-    .chat-typing-dots { animation: none; }
+    .chat-typing-dot { animation: none; }
 }
