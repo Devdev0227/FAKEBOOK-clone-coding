@@ -1301,6 +1301,32 @@
             }
             return selected;
         }
+        function extendHomePosts(posts, preferredIds, limit) {
+            const candidates = eligibleHomePosts(posts);
+            const byId = new Map(candidates.map(post => [post.id, post]));
+            const selected = [], seen = new Set(), authors = new Set();
+            function add(post) {
+                if (!post) return;
+                const key = contentKey(post.text);
+                if (seen.has(key)) return;
+                selected.push(post.id);
+                seen.add(key);
+                authors.add(post.authorId);
+            }
+            preferredIds.forEach(id => add(byId.get(id)));
+            if (selected.length >= limit) return selected;
+            const remaining = shuffle(candidates.filter(post => !seen.has(contentKey(post.text))));
+            for (const post of remaining) {
+                if (selected.length >= limit) break;
+                if (!authors.has(post.authorId)) add(post);
+            }
+            // Once authors run out, allow a different post by the same author.
+            for (const post of remaining) {
+                if (selected.length >= limit) break;
+                add(post);
+            }
+            return selected;
+        }
         function friends(id) { return read(`fakebookFriends:${id}`,{friends:[],dismissed:[],requests:[]}); }
         function tickRequests(id) {
             const key = `fakebookFriends:${id}`, time = now(), old = read(key,null);
@@ -1361,12 +1387,13 @@
             return original!==JSON.stringify(posts) && savePosts(posts);
         }
         function tick(id) { if (!id) return false; const requests=tickRequests(id); const own=tickOwnConversations(id); const posts=tickPosts(id); const defenses=tickDefenses(id); const commentLikes=tickCommentLikes(); return Boolean(requests||own||posts||defenses||commentLikes); }
-        return {boot,tick,tickRequests,tickPosts,tickOwnConversations,tickDefenses,tickCommentLikes,autoComment,conversationPair,conversationOptions,resolveCommentPair,positiveCandidates,decoratePosts,negativeCandidates,friends,shuffle,recommendations,ensureHomeNegative,selectHomePosts,limits:LIMITS,get profiles(){return pool;}};
+        return {boot,tick,tickRequests,tickPosts,tickOwnConversations,tickDefenses,tickCommentLikes,autoComment,conversationPair,conversationOptions,resolveCommentPair,positiveCandidates,decoratePosts,negativeCandidates,friends,shuffle,recommendations,ensureHomeNegative,selectHomePosts,extendHomePosts,limits:LIMITS,get profiles(){return pool;}};
     }
     const api={create,sampleImages,LIMITS,TEXTS,CONTENT,AVATARS,TEMPLATE_PAIRS,OWN_PAIRS,OWN_COMMENT_PAIRS,POSITIVE_COMMENTS,SECONDARY_DEFENSES,NEGATIVE_COMMENTS,DEFENSE_COMMENTS};
     if (typeof module!=='undefined' && module.exports) module.exports=api;
     else scope.FakebookAmbient=api;
 })(typeof window!=='undefined'?window:globalThis);
+
 
 
 

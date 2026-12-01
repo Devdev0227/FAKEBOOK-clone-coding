@@ -23,4 +23,22 @@ const clean=base.filter(p=>p.id!=='own').map(p=>({...p,comments:[],negativeComme
 // 적은 후보/후보 없음, 같은 내용 중복, 사진만/알 수 없는 템플릿은 안전하게 처리.
 map.set('fakebookPosts',JSON.stringify([clean[0]]));posts=read();engine.ensureHomeNegative(posts,'alice');assert.equal(engine.selectHomePosts(posts).length,1);assert(posts[0].comments.some(c=>c.negative));
 assert.deepEqual(engine.selectHomePosts([]),[]);assert.deepEqual(engine.selectHomePosts(posts,0),[]);assert.equal(engine.ensureHomeNegative([],'alice'),false);
+const longer = Array.from({length: 26}, (_, i) => ({
+    id: 'long-' + i, authorId: 'demo-' + (i % 10), demo: true, text: TEXTS[i]
+}));
+longer.push({...longer[4], id: 'duplicate', text: '  ' + TEXTS[4]});
+longer.push({id: 'own-duplicate', authorId: 'alice', text: TEXTS[3]});
+const first = engine.selectHomePosts(longer, 10);
+const second = engine.extendHomePosts(longer, first, 20);
+const exhausted = engine.extendHomePosts(longer, second, 30);
+assert.equal(first.length, 10);
+assert.equal(second.length, 20);
+assert.equal(exhausted.length, 25);
+assert.deepEqual(second.slice(0, first.length), first);
+assert.deepEqual(exhausted.slice(0, second.length), second);
+const exhaustedTexts = exhausted.map(id => longer.find(post => post.id === id).text.trim());
+assert.equal(new Set(exhaustedTexts).size, 25);
+assert(!exhaustedTexts.includes(TEXTS[3]));
+assert.deepEqual(engine.extendHomePosts(longer, exhausted, 40), exhausted);
 console.log('PASS: home includes a contextual negative example despite random/cooldown, max 10 with unique text/authors, own-text exclusion, stable selections/minimal replenishment, persisted single example, reload, save-failure safety and scarce/empty candidates');
+

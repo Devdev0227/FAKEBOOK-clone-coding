@@ -296,11 +296,50 @@
     }
     function displayText(item) { return (item.text || '') + (item.emojiVersion === 1 && item.emoji ? ` ${item.emoji}` : ''); }
     function textElement(tag, text) { const element = document.createElement(tag); element.textContent = text; return element; }
+    const homePageSize = 10;
+    const homePager = document.getElementById('homeFeedPager');
+    const homeMore = document.getElementById('homeFeedMore');
+    const homeEnd = document.getElementById('homeFeedEnd');
+    let homeLimit = homePageSize, homeActor = null, hasMore = false;
+    const isHome = () => location.hash !== '#saved' && (window.FakebookSocial?.isFeed?.() ?? true);
+    const homeObserver = homePager && typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) showMoreHomePosts();
+        }, {rootMargin: '0px 0px 320px 0px'})
+        : null;
+
+    function showMoreHomePosts() {
+        if (!isHome() || !hasMore) return;
+        homeObserver?.unobserve(homePager);
+        homeLimit += homePageSize;
+        render();
+    }
+
+    function updateHomePager(home, count, more) {
+        const previouslyMore = hasMore;
+        hasMore = home && more;
+        if (!homePager || !homeMore || !homeEnd) return;
+        homePager.hidden = !home || !count;
+        homeMore.hidden = !hasMore;
+        homeEnd.hidden = hasMore;
+        if (hasMore) homeObserver?.observe(homePager);
+        else if (previouslyMore) homeObserver?.unobserve(homePager);
+    }
+
+    homeMore?.addEventListener('click', showMoreHomePosts);
+
     async function render() {
         const user = current(); if (!user?.id) { location.href = 'index.html'; return; }
+        if (homeActor !== user.id) {
+            homeActor = user.id;
+            homeLimit = homePageSize;
+        }
         const profileId = window.FakebookSocial?.profileId?.() || null;
         const root = profileId ? document.getElementById('profilePosts') : homeRoot;
-        if (!root || (window.FakebookSocial && !window.FakebookSocial.isFeed() && !profileId)) return;
+        if (!root || (window.FakebookSocial && !window.FakebookSocial.isFeed() && !profileId)) {
+            updateHomePager(false, 0, false);
+            return;
+        }
         if (renderedRoot !== root || renderedActor !== user.id) {
             releaseViews(); root.replaceChildren(); renderedRoot = root; renderedActor = user.id;
         }
@@ -313,10 +352,14 @@
             document.querySelector('.feed-composer').hidden = saved;
         }
         const allPosts = getPosts();
-        const homeIds = new Set(!profileId && !saved ? window.FakebookSocial?.homePostIds?.(allPosts) || [] : []);
-        const posts = allPosts.filter(post => profileId ? post.authorId === profileId : saved ? post.savedBy.includes(user.id) : !post.demo || homeIds.has(post.id))
+        const home = !profileId && !saved;
+        const homeIds = home ? (window.FakebookSocial?.homePostIds?.(allPosts, homeLimit + 1) || []) : [];
+        const homeOrder = new Map(homeIds.slice(0, homeLimit).map((id, index) => [id, index]));
+        const posts = allPosts.filter(post => profileId ? post.authorId === profileId : saved ? post.savedBy.includes(user.id) : !post.demo || homeOrder.has(post.id))
             .sort((a, b) => {
-                if (!profileId && !saved) {
+                if (home) {
+                    if (Boolean(a.demo) !== Boolean(b.demo)) return Number(Boolean(a.demo)) - Number(Boolean(b.demo));
+                    if (a.demo) return homeOrder.get(a.id) - homeOrder.get(b.id);
                     const ownFirst = Number(b.authorId === user.id) - Number(a.authorId === user.id);
                     if (ownFirst) return ownFirst;
                 }
@@ -416,6 +459,7 @@
         });
         for (const node of [...root.children]) if (!ordered.includes(node)) node.remove();
         if (!posts.length) root.append(textElement('p', profileId ? '아직 작성한 게시물이 없습니다.' : saved ? '저장한 게시물이 없습니다.' : '첫 게시물을 작성해보세요.'));
+        updateHomePager(home, homeOrder.size, homeIds.length > homeLimit);
     }
     document.querySelector('#postButton').addEventListener('click', async event => {
         const actor = current(); if (!actor?.id) { location.href = 'index.html'; return; }
@@ -444,6 +488,7 @@
     window.addEventListener('pagehide', event => { if (!event.persisted) { previewCarousel?.dispose(); previewUrls.forEach(URL.revokeObjectURL); releaseViews(); } });
     render();
 })();
+
 
 
 
