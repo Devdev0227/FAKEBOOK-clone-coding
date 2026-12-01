@@ -39,6 +39,7 @@ const find=(root,cls)=>walk(root).find(n=>n.className===cls),points=root=>walk(r
  walk(nodes.mediaPreview).find(n=>n.textContent==='현재 첨부 취소').click();await flush();assert.equal(points(nodes.mediaPreview).length,9);assert(revoked.includes('blob:1')&&revoked.includes('blob:2'));
  choose(Array.from({length:10},(_,i)=>file(100*1024*1024,i===1?'video/mp4':'image/png')));await flush();nodes.postText.value='사진 10개';await nodes.postButton.click();await flush();
  assert.equal(JSON.parse(store.get('fakebookPosts'))[0].media.length,10);assert.equal(files.size,10);assert.equal(reads,1);
+ assert.equal(JSON.parse(store.get('fakebookPosts'))[0].hasVideo,true);
  const article=nodes.localPosts.children[0],dots=points(article);dots[1].click();await flush();const playing=walk(article).find(n=>n.tagName==='VIDEO');playing.paused=false;playing.currentTime=14;dots[2].click();await flush();assert(playing.paused);assert.equal(reads,3);
  const activeDot=dots[2];find(article,'icon-button heart-button').click();assert.equal(nodes.localPosts.children[0],article);assert.equal(points(article)[2],activeDot);assert.equal(activeDot.attrs['aria-pressed'],'true');assert.equal(reads,3);
  const form=article.children.find(n=>n.className==='feed-comments');form.children[0].value='댓글';form.events.submit({preventDefault(){}});await flush();const updated=nodes.localPosts.children[0];assert.equal(points(updated)[2],activeDot);assert.equal(activeDot.attrs['aria-pressed'],'true');assert.equal(reads,3);
@@ -51,13 +52,20 @@ const find=(root,cls)=>walk(root).find(n=>n.className===cls),points=root=>walk(r
  assert.equal(nodes.feedMessage.textContent,'');
  await nodes.postButton.click();await flush();
  const postedVideo=walk(nodes.localPosts).find(node=>node.tagName==='VIDEO'&&node.attrs['aria-label']==='phone.MP4');assert(postedVideo);
+ assert.equal(JSON.parse(store.get('fakebookPosts')).find(post=>post.media.length===1).hasVideo,true);
  assert.deepEqual(normalizedTypes,['video/mp4','video/mp4']);
  postedVideo.events.error();
  assert(walk(nodes.localPosts).some(node=>node.textContent?.includes('이 동영상을 재생할 수 없습니다')));
  choose([genericVideo]);await flush();
  choose([{name:'phone.mov',type:'video/quicktime',size:32}]);assert.match(nodes.feedMessage.textContent,/MOV는 MP4/);
  assert.equal(nodes.mediaPreview.children.length,0);
+ files.set('old-video', file(32,'video/mp4'));
+ store.set('fakebookPosts',JSON.stringify([{id:'old-video-post',authorId:'alice',media:[{id:'old-video'}]}]));
+ handlers.storage({key:'fakebookPosts'});await flush();
+ assert(nodes.localPosts.querySelector('video'));
+ assert.equal(JSON.parse(store.get('fakebookPosts'))[0].hasVideo,true);
  const html=fs.readFileSync(path.join(__dirname,'../main.html'),'utf8');assert(html.includes('최대 10개 · 파일당 100MB'));assert(html.indexOf('js/media-carousel.js')<html.indexOf('js/feed.js'));
  console.log('PASS: 10 files at exactly 100MiB, reject 11/oversize/MIME, preview dots/removal/URL cleanup, persisted attachments, lazy read, arrows/dots/keys/bounds, hidden video pause/loading race, errors/single item/dispose and slide position after likes/comments');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
