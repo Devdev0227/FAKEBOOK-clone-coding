@@ -1,11 +1,16 @@
 (() => {
     'use strict';
 
+    const greetings = ['greet-day', 'greet-long-time', 'greet-available', 'greet-activity'];
     const topics = ['food', 'exercise', 'music', 'movie', 'games', 'travel'];
     const switchTopic = 'switch-topic';
     // 저장된 대화를 이어갈 수 있도록 선택지 ID는 문구를 다듬어도 유지합니다.
     // 각 항목은 보낼 메시지, 친구의 답장, 그 답장 뒤에 제시할 선택지입니다.
     const dialogue = {
+        'greet-day': ['안녕! 오늘 하루 어때?', '안녕! 오늘은 일이 좀 일찍 끝나서 여유로워. 무슨 얘기 할까?', topics],
+        'greet-long-time': ['오랜만이야! 잘 지냈어?', '오랜만이다! 응, 잘 지냈어. 이렇게 얘기하니까 반갑네.', topics],
+        'greet-available': ['지금 잠깐 얘기할 수 있어?', '응, 지금 쉬는 중이야. 편하게 얘기해!', topics],
+        'greet-activity': ['뭐 하고 있었어?', '방금 차 한 잔 우려뒀어. 마시면서 수다 떨자!', topics],
         food: ['오늘은 무슨 음식을 먹었어?', '점심에 김치볶음밥 먹었어. 계란도 올렸지!', ['food-cook', 'food-spicy']],
         'food-cook': ['직접 만든 거야?', '응! 남은 김치랑 밥을 같이 볶았어. 마지막에 참기름도 조금 넣었어.', ['food-tip']],
         'food-spicy': ['많이 매웠어?', '살짝 매콤했어. 반숙 계란이랑 먹으니까 딱 좋더라.', ['food-mild']],
@@ -40,10 +45,11 @@
     };
 
     function nextChoices(turns) {
+        if (!turns.length) return greetings;
         const id = turns.at(-1)?.choiceId;
         if (!Object.hasOwn(dialogue, id)) return topics;
         const followUps = dialogue[id][2] || [];
-        return id === switchTopic ? followUps : [...followUps, switchTopic];
+        return followUps === topics ? topics : [...followUps, switchTopic];
     }
 
     function create({panel, el, image, getFriends, getAccountId, storage}) {
@@ -116,7 +122,9 @@
             let displayedTurns = 0;
             const renderChoices = turns => {
                 const options = nextChoices(turns);
-                choiceTitle.textContent = options === topics ? '대화 주제 고르기' : '이어서 보낼 말 고르기';
+                if (options === greetings) choiceTitle.textContent = '인사 고르기';
+                else if (options === topics) choiceTitle.textContent = '대화 주제 고르기';
+                else choiceTitle.textContent = '이어서 보낼 말 고르기';
                 choices.replaceChildren();
                 for (const id of options) {
                     const label = id === switchTopic ? '다른 주제로 이야기하기' : dialogue[id][0];
